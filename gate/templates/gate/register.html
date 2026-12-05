@@ -1,0 +1,40 @@
+{% extends 'gate/base.html' %}
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5">
+        <div class="card shadow">
+            <div class="card-header bg-dark text-white text-center">
+                <h5 class="mb-0">ĐĂNG KÝ TÀI KHOẢN</h5>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Họ tên / Tên công ty vận tải</label>
+                        <input type="text" name="full_name" class="form-control" placeholder="VD: Công ty Vận tải Hải An" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tên đăng nhập</label>
+                        <input type="text" name="username" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Mật khẩu</label>
+                        <input type="password" name="password" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Vai trò hệ thống</label>
+                        <select name="role" class="form-select">
+                            <option value="CUSTOMER">Khách hàng / Chủ hàng (Đặt lịch xe)</option>
+                            <option value="OPERATOR">Nhân viên điều độ cổng (Vận hành e-Gate)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">Đăng ký</button>
+                </form>
+                <div class="text-center mt-3">
+                    <a href="{% url 'login' %}">Quay lại Đăng nhập</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

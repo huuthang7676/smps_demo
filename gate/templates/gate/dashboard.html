@@ -1,0 +1,103 @@
+{% extends 'gate/base.html' %}
+{% block content %}
+<h4 class="fw-bold mb-3"><i class="bi bi-bar-chart-line-fill text-primary"></i> Dashboard KPI Điều hành Cổng & Bãi</h4>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-primary text-white">
+            <div class="card-body">
+                <small>Tổng lượt xe qua cổng</small>
+                <h2 class="fw-bold mb-0">{{ total_scans }} lượt</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-success text-white">
+            <div class="card-body">
+                <small>Thời gian xử lý trung bình</small>
+                <h2 class="fw-bold mb-0">{{ avg_seconds }} giây</h2>
+                <small>Mục tiêu KPI: &lt; 180 giây (3 phút)</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-info text-dark">
+            <div class="card-body">
+                <small>Tỷ lệ thông qua tự động</small>
+                <h2 class="fw-bold mb-0">{{ approval_rate }}%</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-warning text-dark">
+            <div class="card-body">
+                <small>Tỷ lệ lấp đầy ô bãi mẫu</small>
+                <h2 class="fw-bold mb-0">{{ occupied_slots }} / {{ total_slots }} ô</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white fw-bold">Tỷ lệ Kiểm soát e-Gate</div>
+            <div class="card-body">
+                <canvas id="gateChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-bold">Nhật ký Xe qua cổng gần nhất (Gate Logs)</div>
+            <div class="card-body table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Biển số</th>
+                            <th>Container</th>
+                            <th>Xử lý (s)</th>
+                            <th>Kết quả</th>
+                            <th>Ghi chú</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in recent_logs %}
+                        <tr>
+                            <td>{{ log.created_at|date:"H:i:s d/m" }}</td>
+                            <td class="fw-bold">{{ log.scanned_plate }}</td>
+                            <td>{{ log.scanned_container }}</td>
+                            <td>{{ log.process_seconds }}s</td>
+                            <td>
+                                {% if log.gate_result == 'APPROVED' %}
+                                    <span class="badge bg-success">Mở Barrier</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Từ chối</span>
+                                {% endif %}
+                            </td>
+                            <td><small class="text-muted">{{ log.reject_reason|default:"Hợp lệ" }}</small></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+new Chart(document.getElementById('gateChart'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Mở Barrier (Hợp lệ)', 'Từ chối (Cảnh báo)'],
+        datasets: [{
+            data: [{{ approved_count }}, {{ rejected_count }}],
+            backgroundColor: ['#198754', '#dc3545']
+        }]
+    }
+});
+</script>
+{% endblock %}

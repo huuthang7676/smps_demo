@@ -1,0 +1,81 @@
+{% extends 'gate/base.html' %}
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white fw-bold">
+                <i class="bi bi-plus-circle"></i> Tạo Phiếu Hẹn Xe
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Biển số xe đầu kéo</label>
+                        <input type="text" name="plate_number" class="form-control" placeholder="VD: 15C-123.45" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Mã số Container (Chuẩn ISO)</label>
+                        <input type="text" name="container_no" class="form-control" placeholder="VD: MSKU1234567" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Loại tác nghiệp</label>
+                        <select name="action_type" class="form-select">
+                            <option value="DROP_OFF">Hạ container vào bãi (Drop-off)</option>
+                            <option value="PICK_UP">Lấy container khỏi bãi (Pick-up)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Thời gian dự kiến đến cổng</label>
+                        <input type="datetime-local" name="scheduled_time" class="form-control" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">Xác nhận đặt lịch</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-bold">
+                <i class="bi bi-list-ul"></i> Danh sách Lịch hẹn Xe ra/vào Cảng
+            </div>
+            <div class="card-body table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã phiếu</th>
+                            <th>Biển số xe</th>
+                            <th>Số Container</th>
+                            <th>Tác nghiệp</th>
+                            <th>Vị trí bãi</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in bookings %}
+                        <tr>
+                            <td class="fw-bold text-primary">{{ b.booking_code }}</td>
+                            <td><span class="badge bg-dark">{{ b.plate_number }}</span></td>
+                            <td>{{ b.container_no }}</td>
+                            <td>{{ b.get_action_type_display }}</td>
+                            <td>{{ b.yard_location|default:"Chưa phân bổ" }}</td>
+                            <td>
+                                {% if b.status == 'PENDING' %}
+                                    <span class="badge bg-warning text-dark">Chờ qua cổng</span>
+                                {% elif b.status == 'COMPLETED' %}
+                                    <span class="badge bg-success">Đã hoàn thành</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Từ chối</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted">Chưa có lịch hẹn nào.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

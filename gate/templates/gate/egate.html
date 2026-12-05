@@ -1,0 +1,117 @@
+{% extends 'gate/base.html' %}
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-dark text-white fw-bold">
+                <i class="bi bi-camera-fill"></i> Mô phỏng Camera Cổng Tự Động (e-Gate)
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">1. Tải ảnh chụp xe & container tại làn cổng:</label>
+                        <input type="file" name="gate_image" id="gateImageInput" class="form-control" accept="image/*" onchange="previewImg(event)">
+                        <small class="text-muted">Mẹo: Đặt tên ảnh dạng <code>15C-123.45_MSKU1234567.jpg</code> để AI OCR tự tách tự động.</small>
+                    </div>
+
+                    <div class="text-center mb-3">
+                        <img id="imgPreview" src="https://placehold.co/500x220?text=Camera+e-Gate+San+Sang" class="img-fluid rounded border" style="max-height: 220px;">
+                    </div>
+
+                    <div class="card bg-light border-0 p-3 mb-3">
+                        <small class="fw-bold text-secondary mb-2">
+                            <i class="bi bi-pencil-square"></i> Hoặc chọn nhanh xe từ danh sách chờ / Nhập tay:
+                        </small>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <input type="text" id="manualPlate" name="manual_plate" class="form-control form-control-sm" placeholder="Biển số xe">
+                            </div>
+                            <div class="col-6">
+                                <input type="text" id="manualCont" name="manual_container" class="form-control form-control-sm" placeholder="Mã Container">
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            {% for pb in pending_bookings %}
+                            <button type="button" class="btn btn-outline-primary btn-sm mb-1"
+                                onclick="fillVehicle('{{ pb.plate_number }}', '{{ pb.container_no }}')">
+                                {{ pb.plate_number }} | {{ pb.container_no }}
+                            </button>
+                            {% endfor %}
+                            <button type="button" class="btn btn-outline-danger btn-sm mb-1"
+                                onclick="fillVehicle('29H-999.99', 'FAKE0000000')">
+                                Test Xe lạ (Chưa đặt lịch)
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success btn-lg w-100 fw-bold">
+                        <i class="bi bi-upc-scan"></i> QUÉT AI OCR & ĐỐI SOÁT CỔNG
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold">
+                <i class="bi bi-shield-check"></i> Kết quả Xử lý & Điều khiển Barrier
+            </div>
+            <div class="card-body d-flex flex-column justify-content-center">
+                {% if scan_result %}
+                    {% if scan_result.status == 'APPROVED' %}
+                    <div class="alert alert-success text-center p-4 border-3 border-success">
+                        <i class="bi bi-check-circle-fill display-3 text-success"></i>
+                        <h3 class="fw-bold mt-2">MỞ BARRIER - CHO PHÉP XE VÀO</h3>
+                        <p class="mb-1">Thời gian xử lý: <strong class="fs-5">{{ scan_result.seconds }} giây</strong> (Đạt KPI &lt; 180s)</p>
+                        <small class="text-muted">Nguồn nhận diện: {{ scan_result.source }}</small>
+                    </div>
+                    <ul class="list-group">
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Mã phiếu hẹn:</span> <strong>{{ scan_result.booking_code }}</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Biển số / Container:</span> <strong>{{ scan_result.plate }} / {{ scan_result.container_no }}</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Tác nghiệp:</span> <strong>{{ scan_result.action_type }}</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between bg-warning-subtle">
+                            <span>Vị trí bãi chỉ định:</span> <strong class="text-danger">{{ scan_result.yard_location }}</strong>
+                        </li>
+                    </ul>
+                    {% else %}
+                    <div class="alert alert-danger text-center p-4 border-3 border-danger">
+                        <i class="bi bi-x-octagon-fill display-3 text-danger"></i>
+                        <h3 class="fw-bold mt-2">TỪ CHỐI - GIỮ ĐÓNG BARRIER</h3>
+                        <p class="fw-bold mb-1">Lý do: {{ scan_result.reason }}</p>
+                        <p class="mb-0">Biển số quét được: <strong>{{ scan_result.plate }}</strong> | Cont: <strong>{{ scan_result.container_no }}</strong></p>
+                        <small class="text-muted">Yêu cầu tài xế di chuyển sang làn kiểm tra thủ công.</small>
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-stoplights display-1"></i>
+                        <p class="mt-3">Đang chờ tín hiệu xe vào làn cổng e-Gate...</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function previewImg(event) {
+    const reader = new FileReader();
+    reader.onload = function() {
+        document.getElementById('imgPreview').src = reader.result;
+    };
+    if (event.target.files[0]) reader.readAsDataURL(event.target.files[0]);
+}
+function fillVehicle(plate, cont) {
+    document.getElementById('manualPlate').value = plate;
+    document.getElementById('manualCont').value = cont;
+}
+</script>
+{% endblock %}
