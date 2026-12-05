@@ -1,117 +1,324 @@
 {% extends 'gate/base.html' %}
+
+{% block title %}Cổng tự động e-Gate — SPMS{% endblock %}
+
+{% block page_title %}Cổng tự động e-Gate{% endblock %}
+{% block page_subtitle %}Làn 01 · Cổng B — Nhận diện biển số &amp; container bằng AI{% endblock %}
+
 {% block content %}
-<div class="row">
-    <div class="col-md-6">
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-dark text-white fw-bold">
-                <i class="bi bi-camera-fill"></i> Mô phỏng Camera Cổng Tự Động (e-Gate)
+<div class="row g-4 align-items-start">
+    <!-- Left Column: CCTV Camera Feed & Scan Input -->
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span class="d-flex align-items-center gap-2">
+                    <i class="bi bi-camera-video text-primary"></i>
+                    <span>Camera nhận diện làn cổng</span>
+                </span>
+                <span class="badge-soft-info">AI OCR v1.0</span>
             </div>
-            <div class="card-body">
-                <form method="POST" enctype="multipart/form-data">
+            <div class="card-body p-4">
+                <form method="POST" enctype="multipart/form-data" id="egateForm">
                     {% csrf_token %}
+
+                    <!-- CCTV Camera Frame (16:9) -->
+                    <div class="cctv-frame mb-3">
+                        <div class="cctv-hud-top">
+                            <span class="cctv-live-badge">
+                                <span class="cctv-live-dot"></span>
+                                <span>LIVE · CAM-01 · LÀN 01</span>
+                            </span>
+                            <span class="cctv-clock" id="cctvClock">--:--:--</span>
+                        </div>
+
+                        <div class="cctv-standby" id="cctvStandby">
+                            <i class="bi bi-camera-video fs-1 mb-2 opacity-75"></i>
+                            <div class="small fw-semibold">Camera e-Gate sẵn sàng nhận diện</div>
+                            <div style="font-size: 0.74rem; opacity: 0.75;">Chọn ảnh chụp phương tiện hoặc chọn xe từ danh sách chờ bên dưới</div>
+                        </div>
+
+                        <img id="imgPreview" class="cctv-preview d-none" alt="Ảnh phương tiện tại làn cổng">
+
+                        <div class="cctv-reticle" aria-hidden="true">
+                            <span class="rc-tl"></span>
+                            <span class="rc-tr"></span>
+                            <span class="rc-bl"></span>
+                            <span class="rc-br"></span>
+                        </div>
+                        <div class="cctv-scanline" aria-hidden="true"></div>
+                    </div>
+
+                    <!-- File Upload Input -->
                     <div class="mb-3">
-                        <label class="form-label fw-bold">1. Tải ảnh chụp xe & container tại làn cổng:</label>
+                        <label for="gateImageInput" class="form-label">Tải ảnh chụp xe &amp; container</label>
                         <input type="file" name="gate_image" id="gateImageInput" class="form-control" accept="image/*" onchange="previewImg(event)">
-                        <small class="text-muted">Mẹo: Đặt tên ảnh dạng <code>15C-123.45_MSKU1234567.jpg</code> để AI OCR tự tách tự động.</small>
+                        <div class="form-text">
+                            Quy ước tên file để AI OCR tự tách: <code>15C-123.45_MSKU1234567.jpg</code>
+                        </div>
                     </div>
 
-                    <div class="text-center mb-3">
-                        <img id="imgPreview" src="https://placehold.co/500x220?text=Camera+e-Gate+San+Sang" class="img-fluid rounded border" style="max-height: 220px;">
-                    </div>
-
-                    <div class="card bg-light border-0 p-3 mb-3">
-                        <small class="fw-bold text-secondary mb-2">
-                            <i class="bi bi-pencil-square"></i> Hoặc chọn nhanh xe từ danh sách chờ / Nhập tay:
-                        </small>
+                    <!-- Manual Override Inputs -->
+                    <div class="mb-3">
+                        <label class="form-label">Đối soát thủ công (hoặc chọn nhanh xe bên dưới)</label>
                         <div class="row g-2">
-                            <div class="col-6">
-                                <input type="text" id="manualPlate" name="manual_plate" class="form-control form-control-sm" placeholder="Biển số xe">
+                            <div class="col-sm-6">
+                                <input type="text" id="manualPlate" name="manual_plate" class="form-control text-uppercase" placeholder="Biển số xe (VD: 15C-123.45)">
                             </div>
-                            <div class="col-6">
-                                <input type="text" id="manualCont" name="manual_container" class="form-control form-control-sm" placeholder="Mã Container">
+                            <div class="col-sm-6">
+                                <input type="text" id="manualCont" name="manual_container" class="form-control text-uppercase" placeholder="Mã container (VD: MSKU1234567)">
                             </div>
                         </div>
-                        <div class="mt-2">
-                            {% for pb in pending_bookings %}
-                            <button type="button" class="btn btn-outline-primary btn-sm mb-1"
-                                onclick="fillVehicle('{{ pb.plate_number }}', '{{ pb.container_no }}')">
-                                {{ pb.plate_number }} | {{ pb.container_no }}
+                    </div>
+
+                    <!-- Pending Vehicles Queue (max 8) -->
+                    <div class="p-3 rounded-3 border bg-light mb-4">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="small fw-semibold text-dark">
+                                <i class="bi bi-clock-history text-primary me-1"></i>Xe đang chờ (đã đặt lịch)
+                            </span>
+                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 0.76rem;"
+                                    onclick="fillVehicle('29H-999.99', 'FAKE0000000')">
+                                <i class="bi bi-exclamation-triangle me-1"></i>Thử xe chưa đặt lịch
+                            </button>
+                        </div>
+
+                        {% if pending_bookings %}
+                        <div class="d-flex flex-column gap-1">
+                            {% for pb in pending_bookings|slice:":8" %}
+                            <button type="button" class="pending-vehicle-chip"
+                                    onclick="fillVehicle('{{ pb.plate_number }}', '{{ pb.container_no }}')">
+                                <span class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="plate">{{ pb.plate_number }}</span>
+                                    <span class="cont-no">{{ pb.container_no }}</span>
+                                </span>
+                                <span class="small text-muted tabular-nums text-nowrap">
+                                    <i class="bi bi-clock me-1"></i>{{ pb.scheduled_time|date:"H:i d/m" }}
+                                </span>
                             </button>
                             {% endfor %}
-                            <button type="button" class="btn btn-outline-danger btn-sm mb-1"
-                                onclick="fillVehicle('29H-999.99', 'FAKE0000000')">
-                                Test Xe lạ (Chưa đặt lịch)
-                            </button>
                         </div>
+                        {% if pending_more_count > 0 %}
+                        <div class="small text-muted mt-2 text-center">
+                            và {{ pending_more_count }} xe khác đang chờ trong hệ thống
+                        </div>
+                        {% endif %}
+                        {% else %}
+                        <div class="small text-muted text-center py-2">
+                            Hiện chưa có xe nào trong danh sách chờ qua cổng.
+                        </div>
+                        {% endif %}
                     </div>
 
-                    <button type="submit" class="btn btn-success btn-lg w-100 fw-bold">
-                        <i class="bi bi-upc-scan"></i> QUÉT AI OCR & ĐỐI SOÁT CỔNG
+                    <button type="submit" id="egateSubmitBtn" class="btn btn-primary btn-lg w-100 fw-semibold d-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-upc-scan" id="egateSubmitIcon"></i>
+                        <span class="spinner-border spinner-border-sm d-none" id="egateSpinner" role="status" aria-hidden="true"></span>
+                        <span id="egateSubmitText">Quét AI OCR &amp; đối soát</span>
                     </button>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="col-md-6">
-        <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-bold">
-                <i class="bi bi-shield-check"></i> Kết quả Xử lý & Điều khiển Barrier
+    <!-- Right Column: Result & Barrier Control + 5 Recent Scans -->
+    <div class="col-lg-6 d-flex flex-column gap-4">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="bi bi-shield-check text-primary"></i>
+                <span>Kết quả xử lý &amp; điều khiển barrier</span>
             </div>
-            <div class="card-body d-flex flex-column justify-content-center">
+            <div class="card-body p-4">
                 {% if scan_result %}
                     {% if scan_result.status == 'APPROVED' %}
-                    <div class="alert alert-success text-center p-4 border-3 border-success">
-                        <i class="bi bi-check-circle-fill display-3 text-success"></i>
-                        <h3 class="fw-bold mt-2">MỞ BARRIER - CHO PHÉP XE VÀO</h3>
-                        <p class="mb-1">Thời gian xử lý: <strong class="fs-5">{{ scan_result.seconds }} giây</strong> (Đạt KPI &lt; 180s)</p>
-                        <small class="text-muted">Nguồn nhận diện: {{ scan_result.source }}</small>
+                    <div class="egate-banner-approved text-center mb-4">
+                        <i class="bi bi-check-circle-fill fs-1 text-success d-block mb-2"></i>
+                        <h2 class="h5 fw-bold mb-2">MỞ BARRIER — CHO PHÉP XE VÀO</h2>
+                        <div class="d-flex align-items-center justify-content-center flex-wrap gap-2">
+                            <span class="fs-5 fw-bold tabular-nums">{{ scan_result.seconds }} giây</span>
+                            <span class="badge-soft-success border border-success-subtle">
+                                <i class="bi bi-lightning-charge-fill"></i> Đạt KPI &lt; 180 giây
+                            </span>
+                        </div>
                     </div>
-                    <ul class="list-group">
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>Mã phiếu hẹn:</span> <strong>{{ scan_result.booking_code }}</strong>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>Biển số / Container:</span> <strong>{{ scan_result.plate }} / {{ scan_result.container_no }}</strong>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>Tác nghiệp:</span> <strong>{{ scan_result.action_type }}</strong>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between bg-warning-subtle">
-                            <span>Vị trí bãi chỉ định:</span> <strong class="text-danger">{{ scan_result.yard_location }}</strong>
-                        </li>
-                    </ul>
+
+                    <div class="yard-slot-highlight d-flex align-items-center justify-content-between mb-3">
+                        <div>
+                            <div class="small fw-medium opacity-75">Vị trí bãi chỉ định</div>
+                            <div class="fs-5 fw-bold tabular-nums">{{ scan_result.yard_location }}</div>
+                        </div>
+                        <i class="bi bi-geo-alt-fill fs-3 text-primary"></i>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <tbody>
+                                <tr>
+                                    <td class="text-muted">Mã phiếu hẹn</td>
+                                    <td class="text-end fw-semibold text-primary tabular-nums">{{ scan_result.booking_code }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Biển số xe</td>
+                                    <td class="text-end"><span class="plate">{{ scan_result.plate }}</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Mã container</td>
+                                    <td class="text-end"><span class="cont-no">{{ scan_result.container_no }}</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Tác nghiệp</td>
+                                    <td class="text-end fw-medium">{{ scan_result.action_type }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Nguồn nhận diện</td>
+                                    <td class="text-end text-muted">{{ scan_result.source }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                     {% else %}
-                    <div class="alert alert-danger text-center p-4 border-3 border-danger">
-                        <i class="bi bi-x-octagon-fill display-3 text-danger"></i>
-                        <h3 class="fw-bold mt-2">TỪ CHỐI - GIỮ ĐÓNG BARRIER</h3>
-                        <p class="fw-bold mb-1">Lý do: {{ scan_result.reason }}</p>
-                        <p class="mb-0">Biển số quét được: <strong>{{ scan_result.plate }}</strong> | Cont: <strong>{{ scan_result.container_no }}</strong></p>
-                        <small class="text-muted">Yêu cầu tài xế di chuyển sang làn kiểm tra thủ công.</small>
+                    <div class="egate-banner-rejected text-center mb-4">
+                        <i class="bi bi-x-octagon-fill fs-1 text-danger d-block mb-2"></i>
+                        <h2 class="h5 fw-bold mb-2">TỪ CHỐI — GIỮ ĐÓNG BARRIER</h2>
+                        <p class="fw-semibold mb-2">{{ scan_result.reason }}</p>
+                        <div class="small">
+                            <i class="bi bi-sign-turn-right me-1"></i>Chuyển xe sang làn kiểm tra thủ công
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <tbody>
+                                <tr>
+                                    <td class="text-muted">Biển số quét được</td>
+                                    <td class="text-end">
+                                        {% if scan_result.plate == 'UNKNOWN' %}
+                                            <span class="text-muted fst-italic">Không nhận diện được</span>
+                                        {% else %}
+                                            <span class="plate">{{ scan_result.plate }}</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Container quét được</td>
+                                    <td class="text-end">
+                                        {% if scan_result.container_no == 'UNKNOWN' %}
+                                            <span class="text-muted fst-italic">Không nhận diện được</span>
+                                        {% else %}
+                                            <span class="cont-no">{{ scan_result.container_no }}</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Thời gian xử lý</td>
+                                    <td class="text-end fw-semibold tabular-nums">{{ scan_result.seconds }} giây</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Nguồn nhận diện</td>
+                                    <td class="text-end text-muted">{{ scan_result.source }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                     {% endif %}
                 {% else %}
-                    <div class="text-center text-muted py-5">
-                        <i class="bi bi-stoplights display-1"></i>
-                        <p class="mt-3">Đang chờ tín hiệu xe vào làn cổng e-Gate...</p>
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-stoplights display-3 d-block mb-3 opacity-50"></i>
+                        <div class="fw-semibold text-dark mb-1">Đang chờ xe vào làn…</div>
+                        <div class="small">Tải ảnh camera hoặc chọn xe trong danh sách chờ để bắt đầu quét AI OCR.</div>
                     </div>
                 {% endif %}
             </div>
         </div>
+
+        <!-- 5 Recent Scans of Current Shift -->
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span class="d-flex align-items-center gap-2">
+                    <i class="bi bi-activity text-primary"></i>
+                    <span>5 lượt quét gần nhất của ca</span>
+                </span>
+                <a href="{% url 'dashboard' %}" class="small text-decoration-none fw-medium">Xem KPI <i class="bi bi-arrow-right-short"></i></a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Biển số</th>
+                            <th>Container</th>
+                            <th>Xử lý</th>
+                            <th>Kết quả</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in recent_logs %}
+                        <tr>
+                            <td class="tabular-nums text-muted text-nowrap">{{ log.created_at|date:"H:i d/m" }}</td>
+                            <td>
+                                {% if log.scanned_plate == 'UNKNOWN' %}
+                                    <span class="text-muted small fst-italic">Không nhận diện được</span>
+                                {% else %}
+                                    <span class="plate">{{ log.scanned_plate }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if log.scanned_container == 'UNKNOWN' %}
+                                    <span class="text-muted small">—</span>
+                                {% else %}
+                                    <span class="cont-no">{{ log.scanned_container }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="tabular-nums text-nowrap">{{ log.process_seconds }}s</td>
+                            <td>
+                                {% if log.gate_result == 'APPROVED' %}
+                                    <span class="badge-soft-success">Mở Barrier</span>
+                                {% else %}
+                                    <span class="badge-soft-danger">Từ chối</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">Chưa có lượt quét nào trong ca.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
+{% endblock %}
 
+{% block extra_js %}
 <script>
 function previewImg(event) {
-    const reader = new FileReader();
-    reader.onload = function() {
-        document.getElementById('imgPreview').src = reader.result;
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+        var img = document.getElementById('imgPreview');
+        var standby = document.getElementById('cctvStandby');
+        img.src = reader.result;
+        img.classList.remove('d-none');
+        if (standby) standby.classList.add('d-none');
     };
-    if (event.target.files[0]) reader.readAsDataURL(event.target.files[0]);
+    reader.readAsDataURL(file);
 }
+
 function fillVehicle(plate, cont) {
     document.getElementById('manualPlate').value = plate;
     document.getElementById('manualCont').value = cont;
 }
+
+document.getElementById('egateForm').addEventListener('submit', function () {
+    var btn = document.getElementById('egateSubmitBtn');
+    var icon = document.getElementById('egateSubmitIcon');
+    var spinner = document.getElementById('egateSpinner');
+    var text = document.getElementById('egateSubmitText');
+    btn.disabled = true;
+    icon.classList.add('d-none');
+    spinner.classList.remove('d-none');
+    text.textContent = 'Đang nhận diện…';
+});
 </script>
 {% endblock %}

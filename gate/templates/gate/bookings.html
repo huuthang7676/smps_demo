@@ -1,52 +1,161 @@
 {% extends 'gate/base.html' %}
+
+{% block title %}Lịch hẹn xe ra/vào cảng — SPMS{% endblock %}
+
+{% block page_title %}Lịch hẹn xe ra/vào cảng{% endblock %}
+{% block page_subtitle %}{% if user.role == 'CUSTOMER' %}Quản lý phiếu hẹn của {{ user.full_name }}{% else %}Toàn bộ phiếu hẹn trong hệ thống{% endif %}{% endblock %}
+
 {% block content %}
-<div class="row">
-    <div class="col-md-4">
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-primary text-white fw-bold">
-                <i class="bi bi-plus-circle"></i> Tạo Phiếu Hẹn Xe
+<!-- 4 Stat Cards Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="stat-mini-card">
+            <div>
+                <div class="kpi-label">Tổng phiếu</div>
+                <div class="kpi-value">{{ stats.total }}</div>
             </div>
-            <div class="card-body">
+            <span class="kpi-icon kpi-icon-primary"><i class="bi bi-file-earmark-text"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-mini-card">
+            <div>
+                <div class="kpi-label">Chờ qua cổng</div>
+                <div class="kpi-value">{{ stats.pending }}</div>
+            </div>
+            <span class="kpi-icon kpi-icon-warning"><i class="bi bi-hourglass-split"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-mini-card">
+            <div>
+                <div class="kpi-label">Hoàn thành</div>
+                <div class="kpi-value">{{ stats.completed }}</div>
+            </div>
+            <span class="kpi-icon kpi-icon-success"><i class="bi bi-check-circle"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-mini-card">
+            <div>
+                <div class="kpi-label">Từ chối</div>
+                <div class="kpi-value">{{ stats.rejected }}</div>
+            </div>
+            <span class="kpi-icon kpi-icon-danger"><i class="bi bi-x-circle"></i></span>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 align-items-start">
+    <!-- Left Column: Create Booking Form -->
+    <div class="col-lg-4 col-xxl-3">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="bi bi-plus-circle text-primary"></i>
+                <span>Tạo phiếu hẹn mới</span>
+            </div>
+            <div class="card-body p-4">
                 <form method="POST">
                     {% csrf_token %}
                     <div class="mb-3">
-                        <label class="form-label">Biển số xe đầu kéo</label>
-                        <input type="text" name="plate_number" class="form-control" placeholder="VD: 15C-123.45" required>
+                        <label for="plate_number" class="form-label">Biển số xe đầu kéo</label>
+                        <input type="text" id="plate_number" name="plate_number" class="form-control text-uppercase" placeholder="VD: 15C-123.45" required>
+                        <div class="form-text">Nhập đúng biển số theo định dạng chuẩn (VD: 15C-482.17).</div>
                     </div>
+
                     <div class="mb-3">
-                        <label class="form-label">Mã số Container (Chuẩn ISO)</label>
-                        <input type="text" name="container_no" class="form-control" placeholder="VD: MSKU1234567" required>
+                        <label for="container_no" class="form-label">Mã số container (ISO 6346)</label>
+                        <input type="text" id="container_no" name="container_no" class="form-control text-uppercase"
+                               placeholder="VD: MSKU1234567"
+                               pattern="[A-Za-z]{4}[0-9]{7}"
+                               title="Mã container chuẩn ISO gồm 4 chữ cái đầu và 7 chữ số (VD: MSKU1234567)"
+                               maxlength="11" required>
+                        <div class="form-text">Gồm 4 chữ cái chủ sở hữu + 7 chữ số (11 ký tự).</div>
                     </div>
+
                     <div class="mb-3">
                         <label class="form-label">Loại tác nghiệp</label>
-                        <select name="action_type" class="form-select">
-                            <option value="DROP_OFF">Hạ container vào bãi (Drop-off)</option>
-                            <option value="PICK_UP">Lấy container khỏi bãi (Pick-up)</option>
-                        </select>
+                        <div class="radio-card-group">
+                            <div>
+                                <input type="radio" class="radio-card-input" name="action_type" id="actionDropOff" value="DROP_OFF" checked>
+                                <label class="radio-card-label" for="actionDropOff">
+                                    <i class="bi bi-box-arrow-in-down"></i>
+                                    <span>Hạ container</span>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="radio" class="radio-card-input" name="action_type" id="actionPickUp" value="PICK_UP">
+                                <label class="radio-card-label" for="actionPickUp">
+                                    <i class="bi bi-box-arrow-up"></i>
+                                    <span>Lấy container</span>
+                                </label>
+                            </div>
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Thời gian dự kiến đến cổng</label>
-                        <input type="datetime-local" name="scheduled_time" class="form-control" required>
+
+                    <div class="mb-4">
+                        <label for="scheduled_time" class="form-label">Thời gian dự kiến đến cổng</label>
+                        <input type="datetime-local" id="scheduled_time" name="scheduled_time" class="form-control" required>
+                        <div class="form-text">Nên đến cổng trong khung ±30 phút so với giờ hẹn.</div>
                     </div>
-                    <button type="submit" class="btn btn-primary w-100 fw-bold">Xác nhận đặt lịch</button>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                        <i class="bi bi-calendar2-plus me-1"></i> Xác nhận đặt lịch
+                    </button>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="col-md-8">
-        <div class="card shadow-sm">
-            <div class="card-header bg-white fw-bold">
-                <i class="bi bi-list-ul"></i> Danh sách Lịch hẹn Xe ra/vào Cảng
+    <!-- Right Column: Bookings Table with Server-side Filter & Pagination -->
+    <div class="col-lg-8 col-xxl-9">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3">
+                    <div class="spms-filter-tabs" role="tablist" aria-label="Lọc theo trạng thái">
+                        <a href="?{% if q %}q={{ q|urlencode }}{% endif %}" class="spms-filter-tab {% if not status_filter %}active{% endif %}">
+                            Tất cả
+                        </a>
+                        <a href="?status=PENDING{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="spms-filter-tab {% if status_filter == 'PENDING' %}active{% endif %}">
+                            Chờ qua cổng
+                        </a>
+                        <a href="?status=COMPLETED{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="spms-filter-tab {% if status_filter == 'COMPLETED' %}active{% endif %}">
+                            Hoàn thành
+                        </a>
+                        <a href="?status=REJECTED{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="spms-filter-tab {% if status_filter == 'REJECTED' %}active{% endif %}">
+                            Từ chối
+                        </a>
+                    </div>
+
+                    <form method="GET" class="d-flex gap-2" style="min-width: 220px;">
+                        {% if status_filter %}
+                        <input type="hidden" name="status" value="{{ status_filter }}">
+                        {% endif %}
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Tìm biển số, container, mã phiếu…">
+                            {% if q %}
+                            <a href="?{% if status_filter %}status={{ status_filter }}{% endif %}" class="btn btn-outline-secondary" title="Xóa từ khóa">
+                                <i class="bi bi-x-lg"></i>
+                            </a>
+                            {% endif %}
+                            <button type="submit" class="btn btn-primary">Tìm</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-            <div class="card-body table-responsive">
+
+            <div class="table-responsive">
                 <table class="table table-hover align-middle">
-                    <thead class="table-light">
+                    <thead>
                         <tr>
                             <th>Mã phiếu</th>
-                            <th>Biển số xe</th>
-                            <th>Số Container</th>
+                            {% if user.role != 'CUSTOMER' %}
+                            <th>Khách hàng</th>
+                            {% endif %}
+                            <th>Phương tiện</th>
                             <th>Tác nghiệp</th>
+                            <th>Giờ hẹn</th>
                             <th>Vị trí bãi</th>
                             <th>Trạng thái</th>
                         </tr>
@@ -54,27 +163,96 @@
                     <tbody>
                         {% for b in bookings %}
                         <tr>
-                            <td class="fw-bold text-primary">{{ b.booking_code }}</td>
-                            <td><span class="badge bg-dark">{{ b.plate_number }}</span></td>
-                            <td>{{ b.container_no }}</td>
-                            <td>{{ b.get_action_type_display }}</td>
-                            <td>{{ b.yard_location|default:"Chưa phân bổ" }}</td>
+                            <td class="fw-semibold text-primary tabular-nums text-nowrap">{{ b.booking_code }}</td>
+                            {% if user.role != 'CUSTOMER' %}
+                            <td class="text-nowrap" style="max-width: 140px; overflow: hidden; text-overflow: ellipsis;" title="{{ b.user.full_name }}">
+                                {{ b.user.full_name|default:b.user.username }}
+                            </td>
+                            {% endif %}
+                            <td class="text-nowrap">
+                                <span class="plate">{{ b.plate_number }}</span>
+                                <div class="cont-no small mt-1 d-block">{{ b.container_no }}</div>
+                            </td>
+                            <td class="text-nowrap">
+                                {% if b.action_type == 'DROP_OFF' %}
+                                    <span class="text-primary fw-medium"><i class="bi bi-arrow-down-circle me-1"></i>Hạ cont</span>
+                                {% else %}
+                                    <span class="text-success fw-medium"><i class="bi bi-arrow-up-circle me-1"></i>Lấy cont</span>
+                                {% endif %}
+                            </td>
+                            <td class="tabular-nums text-nowrap text-muted">{{ b.scheduled_time|date:"H:i d/m" }}</td>
+                            <td class="text-nowrap">
+                                {% if b.yard_location and b.action_type == 'PICK_UP' %}
+                                    <span class="text-muted" title="{{ b.yard_location }}">Cổng xuất</span>
+                                {% elif b.yard_location %}
+                                    <span class="fw-medium tabular-nums">{{ b.yard_location }}</span>
+                                {% else %}
+                                    <span class="text-muted" title="Chưa phân bổ">—</span>
+                                {% endif %}
+                            </td>
                             <td>
                                 {% if b.status == 'PENDING' %}
-                                    <span class="badge bg-warning text-dark">Chờ qua cổng</span>
+                                    <span class="badge-soft-warning"><i class="bi bi-clock"></i> Chờ qua cổng</span>
                                 {% elif b.status == 'COMPLETED' %}
-                                    <span class="badge bg-success">Đã hoàn thành</span>
+                                    <span class="badge-soft-success"><i class="bi bi-check2"></i> Hoàn thành</span>
                                 {% else %}
-                                    <span class="badge bg-danger">Từ chối</span>
+                                    <span class="badge-soft-danger"><i class="bi bi-x"></i> Từ chối</span>
                                 {% endif %}
                             </td>
                         </tr>
                         {% empty %}
-                        <tr><td colspan="6" class="text-center text-muted">Chưa có lịch hẹn nào.</td></tr>
+                        <tr>
+                            <td colspan="{% if user.role != 'CUSTOMER' %}7{% else %}6{% endif %}" class="text-center py-5 text-muted">
+                                <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
+                                <div class="fw-medium">Không có phiếu hẹn phù hợp</div>
+                                <div class="small">Thử thay đổi bộ lọc hoặc tạo phiếu hẹn mới ở bên trái.</div>
+                            </td>
+                        </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+
+            {% if page_obj.paginator.num_pages > 1 %}
+            <div class="card-footer bg-white d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2 py-3 px-3">
+                <div class="small text-muted tabular-nums">
+                    Hiển thị {{ page_obj.start_index }}–{{ page_obj.end_index }} / {{ page_obj.paginator.count }} phiếu hẹn
+                </div>
+                <nav aria-label="Phân trang phiếu hẹn">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left"></i></span></li>
+                        {% endif %}
+
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if num == page_obj.number %}
+                            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                            {% elif num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-right"></i></span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>

@@ -1,64 +1,122 @@
 {% extends 'gate/base.html' %}
-{% block content %}
-<h4 class="fw-bold mb-3"><i class="bi bi-bar-chart-line-fill text-primary"></i> Dashboard KPI Điều hành Cổng & Bãi</h4>
 
+{% block title %}Dashboard KPI điều hành — SPMS{% endblock %}
+
+{% block page_title %}Dashboard KPI điều hành{% endblock %}
+{% block page_subtitle %}Cổng &amp; bãi container — 14 ngày gần nhất{% endblock %}
+
+{% block content %}
+<!-- 4 White KPI Cards -->
 <div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card border-0 shadow-sm bg-primary text-white">
-            <div class="card-body">
-                <small>Tổng lượt xe qua cổng</small>
-                <h2 class="fw-bold mb-0">{{ total_scans }} lượt</h2>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex align-items-start gap-3">
+                <span class="kpi-icon kpi-icon-primary"><i class="bi bi-truck"></i></span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="kpi-label">Tổng lượt xe qua cổng</div>
+                    <div class="kpi-value mt-1">{{ total_scans }}</div>
+                    <div class="small text-muted mt-1">lượt quét e-Gate</div>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card border-0 shadow-sm bg-success text-white">
-            <div class="card-body">
-                <small>Thời gian xử lý trung bình</small>
-                <h2 class="fw-bold mb-0">{{ avg_seconds }} giây</h2>
-                <small>Mục tiêu KPI: &lt; 180 giây (3 phút)</small>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex align-items-start gap-3">
+                <span class="kpi-icon kpi-icon-success"><i class="bi bi-stopwatch"></i></span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="kpi-label">Thời gian xử lý TB</div>
+                    <div class="kpi-value mt-1">{{ avg_seconds }}s</div>
+                    <div class="progress mt-2" style="height: 6px;">
+                        <div class="progress-bar {% if avg_seconds < 180 %}bg-success{% else %}bg-danger{% endif %}" role="progressbar"
+                             style="width: {{ avg_seconds_pct }}%;" aria-valuenow="{{ avg_seconds }}" aria-valuemin="0" aria-valuemax="180"></div>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between mt-1" style="font-size: 0.75rem;">
+                        <span class="text-muted">Mục tiêu &lt; 180s</span>
+                        {% if avg_seconds < 180 %}
+                            <span class="text-success fw-semibold">Đạt mục tiêu</span>
+                        {% else %}
+                            <span class="text-danger fw-semibold">Vượt mục tiêu</span>
+                        {% endif %}
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card border-0 shadow-sm bg-info text-dark">
-            <div class="card-body">
-                <small>Tỷ lệ thông qua tự động</small>
-                <h2 class="fw-bold mb-0">{{ approval_rate }}%</h2>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex align-items-start gap-3">
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-check2-circle"></i></span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="kpi-label">Tỷ lệ thông qua tự động</div>
+                    <div class="kpi-value mt-1">{{ approval_rate }}%</div>
+                    <div class="small text-muted mt-1 tabular-nums">
+                        {{ approved_count }} mở · {{ rejected_count }} từ chối
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card border-0 shadow-sm bg-warning text-dark">
-            <div class="card-body">
-                <small>Tỷ lệ lấp đầy ô bãi mẫu</small>
-                <h2 class="fw-bold mb-0">{{ occupied_slots }} / {{ total_slots }} ô</h2>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex align-items-start gap-3">
+                <span class="kpi-icon kpi-icon-warning"><i class="bi bi-grid-3x3-gap"></i></span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="kpi-label">Tỷ lệ lấp đầy bãi</div>
+                    <div class="kpi-value mt-1">{{ occupancy_rate }}%</div>
+                    <div class="progress mt-2" style="height: 6px;">
+                        <div class="progress-bar bg-warning" role="progressbar"
+                             style="width: {{ occupancy_rate }}%;" aria-valuenow="{{ occupancy_rate }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                    <div class="small text-muted mt-1 tabular-nums">
+                        {{ occupied_slots }} / {{ total_slots }} ô
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row">
-    <div class="col-md-4">
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-white fw-bold">Tỷ lệ Kiểm soát e-Gate</div>
-            <div class="card-body">
-                <canvas id="gateChart"></canvas>
+<!-- Chart & Recent Gate Logs -->
+<div class="row g-4 align-items-start">
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="bi bi-pie-chart text-primary"></i>
+                <span>Tỷ lệ kiểm soát e-Gate</span>
+            </div>
+            <div class="card-body py-4">
+                <div class="doughnut-wrapper">
+                    <canvas id="gateChart"></canvas>
+                    <div class="doughnut-center">
+                        <div class="doughnut-center-val">{{ approval_rate }}%</div>
+                        <div class="doughnut-center-lbl">Thông qua</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-8">
-        <div class="card shadow-sm">
-            <div class="card-header bg-white fw-bold">Nhật ký Xe qua cổng gần nhất (Gate Logs)</div>
-            <div class="card-body table-responsive">
-                <table class="table table-sm table-hover">
-                    <thead class="table-light">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span class="d-flex align-items-center gap-2">
+                    <i class="bi bi-journal-text text-primary"></i>
+                    <span>Nhật ký xe qua cổng gần nhất</span>
+                </span>
+                <span class="badge-soft-neutral">10 lượt mới nhất</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
                         <tr>
                             <th>Thời gian</th>
                             <th>Biển số</th>
                             <th>Container</th>
-                            <th>Xử lý (s)</th>
+                            <th>Xử lý</th>
                             <th>Kết quả</th>
                             <th>Ghi chú</th>
                         </tr>
@@ -66,18 +124,34 @@
                     <tbody>
                         {% for log in recent_logs %}
                         <tr>
-                            <td>{{ log.created_at|date:"H:i:s d/m" }}</td>
-                            <td class="fw-bold">{{ log.scanned_plate }}</td>
-                            <td>{{ log.scanned_container }}</td>
-                            <td>{{ log.process_seconds }}s</td>
+                            <td class="tabular-nums text-muted text-nowrap">{{ log.created_at|date:"H:i d/m" }}</td>
                             <td>
-                                {% if log.gate_result == 'APPROVED' %}
-                                    <span class="badge bg-success">Mở Barrier</span>
+                                {% if log.scanned_plate == 'UNKNOWN' %}
+                                    <span class="text-muted small fst-italic">Không nhận diện được</span>
                                 {% else %}
-                                    <span class="badge bg-danger">Từ chối</span>
+                                    <span class="plate">{{ log.scanned_plate }}</span>
                                 {% endif %}
                             </td>
-                            <td><small class="text-muted">{{ log.reject_reason|default:"Hợp lệ" }}</small></td>
+                            <td>
+                                {% if log.scanned_container == 'UNKNOWN' %}
+                                    <span class="text-muted small">—</span>
+                                {% else %}
+                                    <span class="cont-no">{{ log.scanned_container }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="tabular-nums text-nowrap">{{ log.process_seconds }}s</td>
+                            <td>
+                                {% if log.gate_result == 'APPROVED' %}
+                                    <span class="badge-soft-success"><i class="bi bi-check2"></i> Mở Barrier</span>
+                                {% else %}
+                                    <span class="badge-soft-danger"><i class="bi bi-x"></i> Từ chối</span>
+                                {% endif %}
+                            </td>
+                            <td><span class="small text-muted">{{ log.reject_reason|default:"Hợp lệ" }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-5">Chưa có nhật ký qua cổng nào.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -86,18 +160,45 @@
         </div>
     </div>
 </div>
+{% endblock %}
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-new Chart(document.getElementById('gateChart'), {
-    type: 'doughnut',
-    data: {
-        labels: ['Mở Barrier (Hợp lệ)', 'Từ chối (Cảnh báo)'],
-        datasets: [{
-            data: [{{ approved_count }}, {{ rejected_count }}],
-            backgroundColor: ['#198754', '#dc3545']
-        }]
-    }
-});
+(function () {
+    var ctx = document.getElementById('gateChart');
+    if (!ctx) return;
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Mở Barrier (Hợp lệ)', 'Từ chối (Cảnh báo)'],
+            datasets: [{
+                data: [{{ approved_count }}, {{ rejected_count }}],
+                backgroundColor: ['#16A34A', '#DC2626'],
+                borderWidth: 2,
+                borderColor: '#FFFFFF',
+                hoverOffset: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            cutout: '70%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        usePointStyle: true,
+                        pointStyle: 'circle',
+                        padding: 16,
+                        font: {
+                            family: "'Be Vietnam Pro', system-ui, sans-serif",
+                            size: 12
+                        }
+                    }
+                }
+            }
+        }
+    });
+})();
 </script>
 {% endblock %}

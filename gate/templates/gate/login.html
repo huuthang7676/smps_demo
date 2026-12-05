@@ -1,45 +1,163 @@
-{% extends 'gate/base.html' %}
-{% block content %}
-<div class="row justify-content-center mt-5">
-    <div class="col-md-5">
-        <div class="card shadow">
-            <div class="card-header bg-primary text-white text-center py-3">
-                <h5 class="mb-0">ĐĂNG NHẬP HỆ THỐNG SPMS</h5>
-                <small>Smart Port Management System</small>
-            </div>
-            <div class="card-body p-4">
-                <form method="POST">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label">Tên đăng nhập</label>
-                        <input type="text" id="username" name="username" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Mật khẩu</label>
-                        <input type="password" id="password" name="password" class="form-control" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100 fw-bold">Đăng nhập</button>
-                </form>
+{% extends 'gate/base_auth.html' %}
 
-                <hr>
-                <div class="text-center">
-                    <small class="text-muted d-block mb-2">Điền nhanh tài khoản Demo:</small>
-                    <button type="button" class="btn btn-outline-secondary btn-sm me-1"
-                        onclick="fillDemo('khachhang1', '123456')">Khách hàng</button>
-                    <button type="button" class="btn btn-outline-success btn-sm"
-                        onclick="fillDemo('congvien1', '123456')">Nhân viên cổng</button>
+{% block title %}Đăng nhập — SPMS{% endblock %}
+
+{% block content %}
+<div class="auth-layout">
+    <!-- Left 55% Brand Panel (visible on >= lg) -->
+    <section class="auth-brand-panel d-none d-lg-flex">
+        <div class="auth-brand-inner">
+            <div class="d-flex align-items-center gap-3 mb-5">
+                <svg width="48" height="48" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <rect width="36" height="36" rx="9" fill="rgba(255,255,255,0.12)"/>
+                    <path d="M9 22V11H27" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M9 15L15 11" stroke="#2DD4BF" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M22 11V16" stroke="#2DD4BF" stroke-width="2" stroke-linecap="round"/>
+                    <rect x="17" y="16" width="10" height="6" rx="1.2" fill="#0EA5A4"/>
+                    <path d="M6 26.5C8.5 24.8 11 24.8 13.5 26.5C16 28.2 18.5 28.2 21 26.5C23.5 24.8 26 24.8 28.5 26.5C29.4 27.1 30.2 27.4 31 27.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <div>
+                    <div class="fs-4 fw-bold lh-1">SPMS</div>
+                    <div class="small text-white-50 mt-1">Smart Port Management System</div>
                 </div>
-                <div class="text-center mt-3">
-                    <a href="{% url 'register' %}">Chưa có tài khoản? Đăng ký ngay</a>
+            </div>
+
+            <h1 class="display-6 fw-bold mb-3" style="line-height: 1.25;">
+                Hệ thống Quản lý Cảng biển Thông minh
+            </h1>
+            <p class="text-white-50 mb-4">
+                Nền tảng số hóa điều phối xe container, tự động hóa kiểm soát cổng e-Gate và giám sát hiệu suất khai thác bãi.
+            </p>
+
+            <div class="d-flex flex-column gap-3">
+                <div class="auth-feature-item">
+                    <span class="auth-feature-icon"><i class="bi bi-calendar2-check"></i></span>
+                    <div>
+                        <div class="fw-semibold">Đặt lịch xe trực tuyến — giảm ùn tắc cổng</div>
+                        <div class="small text-white-50">Chủ hàng đăng ký khung giờ ra/vào trước, chủ động phân luồng làn xe.</div>
+                    </div>
+                </div>
+                <div class="auth-feature-item">
+                    <span class="auth-feature-icon"><i class="bi bi-upc-scan"></i></span>
+                    <div>
+                        <div class="fw-semibold">e-Gate nhận diện AI — thông quan dưới 3 phút</div>
+                        <div class="small text-white-50">Tự động đọc biển số, mã container ISO 6346 và chỉ định tọa độ ô bãi.</div>
+                    </div>
+                </div>
+                <div class="auth-feature-item">
+                    <span class="auth-feature-icon"><i class="bi bi-speedometer2"></i></span>
+                    <div>
+                        <div class="fw-semibold">Giám sát KPI vận hành theo thời gian thực</div>
+                        <div class="small text-white-50">Theo dõi tỷ lệ thông qua, thời gian xử lý trung bình và sức chứa bãi.</div>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+
+        <div class="position-relative small text-white-50 mt-4" style="z-index: 1;">
+            © 2026 SPMS · Đồ án môn Quản lý dự án
+        </div>
+
+        <svg class="auth-wave-svg" viewBox="0 0 1440 240" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M0 160L60 144C120 128 240 96 360 101.3C480 107 600 149 720 154.7C840 160 960 128 1080 106.7C1200 85 1320 75 1380 69.3L1440 64V240H0V160Z" fill="#0EA5A4"/>
+            <path d="M0 192L80 181.3C160 171 320 149 480 154.7C640 160 800 192 960 197.3C1120 203 1280 181 1360 170.7L1440 160V240H0V192Z" fill="#FFFFFF"/>
+        </svg>
+    </section>
+
+    <!-- Right 45% Form Panel -->
+    <section class="auth-form-panel">
+        <div class="auth-form-box">
+            <!-- Compact Brand Header on Mobile (< lg) -->
+            <div class="d-flex d-lg-none align-items-center gap-2 mb-4 pb-3 border-bottom">
+                <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <rect width="36" height="36" rx="9" fill="#0B1F3A"/>
+                    <path d="M9 22V11H27" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M9 15L15 11" stroke="#2DD4BF" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M22 11V16" stroke="#2DD4BF" stroke-width="2" stroke-linecap="round"/>
+                    <rect x="17" y="16" width="10" height="6" rx="1.2" fill="#0EA5A4"/>
+                    <path d="M6 26.5C8.5 24.8 11 24.8 13.5 26.5C16 28.2 18.5 28.2 21 26.5C23.5 24.8 26 24.8 28.5 26.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <div>
+                    <div class="fw-bold lh-1">SPMS</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">Smart Port Management System</div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <h2 class="fs-4 fw-bold mb-1">Đăng nhập</h2>
+                <p class="text-muted small mb-0">Nhập thông tin tài khoản để truy cập hệ thống điều hành cổng &amp; bãi.</p>
+            </div>
+
+            <form method="POST" id="loginForm">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="username" class="form-label">Tên đăng nhập</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white text-muted"><i class="bi bi-person"></i></span>
+                        <input type="text" id="username" name="username" class="form-control" placeholder="Nhập tên đăng nhập" autocomplete="username" required>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="password" class="form-label">Mật khẩu</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white text-muted"><i class="bi bi-lock"></i></span>
+                        <input type="password" id="password" name="password" class="form-control" placeholder="Nhập mật khẩu" autocomplete="current-password" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                    Đăng nhập
+                </button>
+            </form>
+
+            <div class="my-4">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <hr class="flex-grow-1 my-0">
+                    <span class="text-muted small">Tài khoản demo đăng nhập nhanh</span>
+                    <hr class="flex-grow-1 my-0">
+                </div>
+
+                <div class="d-flex flex-column gap-2">
+                    <button type="button" class="demo-account-card" onclick="fillAndSubmitDemo('khachhang1', '123456')">
+                        <span class="demo-account-icon kpi-icon-primary">
+                            <i class="bi bi-truck"></i>
+                        </span>
+                        <span class="flex-grow-1">
+                            <span class="d-block fw-semibold small">Khách hàng / Chủ hàng</span>
+                            <span class="d-block text-muted" style="font-size: 0.76rem;">khachhang1</span>
+                        </span>
+                        <i class="bi bi-arrow-right-short fs-5 text-muted"></i>
+                    </button>
+
+                    <button type="button" class="demo-account-card" onclick="fillAndSubmitDemo('congvien1', '123456')">
+                        <span class="demo-account-icon kpi-icon-teal">
+                            <i class="bi bi-shield-check"></i>
+                        </span>
+                        <span class="flex-grow-1">
+                            <span class="d-block fw-semibold small">Nhân viên cổng</span>
+                            <span class="d-block text-muted" style="font-size: 0.76rem;">congvien1</span>
+                        </span>
+                        <i class="bi bi-arrow-right-short fs-5 text-muted"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="text-center small text-muted">
+                Chưa có tài khoản?
+                <a href="{% url 'register' %}" class="fw-semibold text-decoration-none">Đăng ký ngay</a>
+            </div>
+        </div>
+    </section>
 </div>
+{% endblock %}
+
+{% block extra_js %}
 <script>
-function fillDemo(u, p) {
+function fillAndSubmitDemo(u, p) {
     document.getElementById('username').value = u;
     document.getElementById('password').value = p;
+    document.getElementById('loginForm').submit();
 }
 </script>
 {% endblock %}

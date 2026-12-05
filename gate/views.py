@@ -5,8 +5,10 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Avg
+from django.core.paginator import Paginator
+from django.db.models import Avg, Q
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from .models import User, VehicleBooking, GateLog, YardSlot
 from .services import OCRService
@@ -18,8 +20,8 @@ def login_view(request):
         return redirect('bookings' if request.user.role == 'CUSTOMER' else 'egate')
 
     if request.method == 'POST':
-        username = request.POST.get('username')
-        password = request.POST.get('password')
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
         user = authenticate(request, username=username, password=password)
         if user:
             login(request, user)
@@ -29,13 +31,18 @@ def login_view(request):
 
 
 def register_view(request):
-    if request.method == 'POST':
-        username = request.POST.get('username').strip()
-        password = request.POST.get('password')
-        full_name = request.POST.get('full_name').strip()
-        role = request.POST.get('role', 'CUSTOMER')
+    if request.user.is_authenticated:
+        return redirect('bookings' if request.user.role == 'CUSTOMER' else 'egate')
 
-        if User.objects.filter(username=username).exists():
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+        full_name = request.POST.get('full_name', '').strip()
+        role = 'CUSTOMER'  # Ép vai trò CUSTOMER; nhân viên cổng do quản trị cấp
+
+        if not username or not password or not full_name:
+            messages.error(request, "Vui lòng nhập đầy đủ họ tên, tên đăng nhập và mật khẩu!")
+        elif User.objects.filter(username=username).exists():
             messages.error(request, "Tên đăng nhập đã tồn tại!")
         else:
             user = User.objects.create_user(
@@ -43,7 +50,7 @@ def register_view(request):
             )
             login(request, user)
             messages.success(request, "Đăng ký tài khoản thành công!")
-            return redirect('bookings' if user.role == 'CUSTOMER' else 'egate')
+            return redirect('bookings')
     return render(request, 'gate/register.html')
 
 
@@ -58,23 +65,37 @@ def bookings_view(request):
     if request.method == 'POST':
         plate_number = request.POST.get('plate_number', '').strip().upper()
         container_no = request.POST.get('container_no', '').strip().upper()
-        action_type = request.POST.get('action_type')
-        scheduled_str = request.POST.get('scheduled_time')
+        action_type = request.POST.get('action_type', 'DROP_OFF')
+        if action_type not in ('DROP_OFF', 'PICK_UP'):
+            action_type = 'DROP_OFF'
+        scheduled_str = request.POST.get('scheduled_time', '').strip()
 
         # Validate định dạng mã container ISO (4 chữ cái + 7 chữ số = 11 ký tự)
-        if not re.match(r'^[A-Z]{4}\d{7}$', container_no):
+        if not plate_number or not scheduled_str:
+            messages.error(request, "Vui lòng nhập đầy đủ biển số xe và thời gian dự kiến!")
+        elif not re.match(r'^[A-Z]{4}\d{7}$', container_no):
             messages.error(request, "Mã container không hợp lệ! Phải gồm 4 chữ cái và 7 chữ số (VD: MSKU1234567).")
         elif VehicleBooking.objects.filter(plate_number=plate_number, container_no=container_no, status='PENDING').exists():
             messages.error(request, "Xe và container này đã có lịch hẹn đang chờ xử lý!")
         else:
-            code = f"BK-{timezone.now().strftime('%Y%m%d')}-{random.randint(100, 999)}"
+            parsed_dt = parse_datetime(scheduled_str)
+            if parsed_dt is not None and timezone.is_naive(parsed_dt):
+                scheduled_val = timezone.make_aware(parsed_dt, timezone.get_current_timezone())
+            else:
+                scheduled_val = parsed_dt or scheduled_str
+
+            today_str = timezone.localtime(timezone.now()).strftime('%Y%m%d')
+            code = f"BK-{today_str}-{random.randint(100, 999)}"
+            while VehicleBooking.objects.filter(booking_code=code).exists():
+                code = f"BK-{today_str}-{random.randint(100, 999)}"
+
             VehicleBooking.objects.create(
                 booking_code=code,
                 user=request.user,
                 plate_number=plate_number,
                 container_no=container_no,
                 action_type=action_type,
-                scheduled_time=scheduled_str,
+                scheduled_time=scheduled_val,
                 status='PENDING'
             )
             messages.success(request, f"Đặt lịch thành công! Mã phiếu hẹn: {code}")
@@ -82,11 +103,42 @@ def bookings_view(request):
 
     # Khách hàng chỉ xem lịch của mình; Nhân viên cổng xem toàn bộ
     if request.user.role == 'CUSTOMER':
-        booking_list = VehicleBooking.objects.filter(user=request.user)
+        base_qs = VehicleBooking.objects.filter(user=request.user)
     else:
-        booking_list = VehicleBooking.objects.all()
+        base_qs = VehicleBooking.objects.select_related('user').all()
 
-    return render(request, 'gate/bookings.html', {'bookings': booking_list})
+    stats = {
+        'total': base_qs.count(),
+        'pending': base_qs.filter(status='PENDING').count(),
+        'completed': base_qs.filter(status='COMPLETED').count(),
+        'rejected': base_qs.filter(status='REJECTED').count(),
+    }
+
+    status_filter = request.GET.get('status', '').strip().upper()
+    if status_filter not in ('PENDING', 'COMPLETED', 'REJECTED'):
+        status_filter = ''
+    q = request.GET.get('q', '').strip()
+
+    filtered_qs = base_qs
+    if status_filter:
+        filtered_qs = filtered_qs.filter(status=status_filter)
+    if q:
+        filtered_qs = filtered_qs.filter(
+            Q(plate_number__icontains=q)
+            | Q(container_no__icontains=q)
+            | Q(booking_code__icontains=q)
+        )
+
+    paginator = Paginator(filtered_qs, 12)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    return render(request, 'gate/bookings.html', {
+        'bookings': page_obj,
+        'page_obj': page_obj,
+        'stats': stats,
+        'status_filter': status_filter,
+        'q': q,
+    })
 
 
 # ================= 3. GATE CONTROLLER (UC_24 & UC_39) =================
@@ -97,7 +149,6 @@ def egate_view(request):
         return redirect('bookings')
 
     scan_result = None
-    pending_bookings = VehicleBooking.objects.filter(status='PENDING')
 
     if request.method == 'POST':
         start_ts = datetime.now()
@@ -135,7 +186,7 @@ def egate_view(request):
             booking.yard_location = assigned_slot
             booking.save()
 
-            log = GateLog.objects.create(
+            GateLog.objects.create(
                 booking=booking,
                 operator=request.user,
                 scanned_plate=plate,
@@ -174,9 +225,16 @@ def egate_view(request):
                 'seconds': elapsed,
             }
 
+    pending_bookings = VehicleBooking.objects.filter(status='PENDING').order_by('scheduled_time')
+    pending_total = pending_bookings.count()
+    pending_more_count = max(pending_total - 8, 0)
+    recent_logs = GateLog.objects.all()[:5]
+
     return render(request, 'gate/egate.html', {
         'scan_result': scan_result,
-        'pending_bookings': pending_bookings
+        'pending_bookings': pending_bookings,
+        'pending_more_count': pending_more_count,
+        'recent_logs': recent_logs,
     })
 
 
@@ -190,9 +248,11 @@ def dashboard_view(request):
     approval_rate = round((approved_count / total_scans * 100), 1) if total_scans > 0 else 0
     avg_seconds = logs.aggregate(Avg('process_seconds'))['process_seconds__avg']
     avg_seconds = round(avg_seconds, 1) if avg_seconds else 0
+    avg_seconds_pct = min(round((avg_seconds / 180) * 100), 100) if avg_seconds else 0
 
     occupied_slots = YardSlot.objects.filter(is_occupied=True).count()
     total_slots = YardSlot.objects.count()
+    occupancy_rate = round((occupied_slots / total_slots * 100), 1) if total_slots > 0 else 0
 
     context = {
         'total_scans': total_scans,
@@ -200,8 +260,10 @@ def dashboard_view(request):
         'rejected_count': rejected_count,
         'approval_rate': approval_rate,
         'avg_seconds': avg_seconds,
+        'avg_seconds_pct': avg_seconds_pct,
         'occupied_slots': occupied_slots,
         'total_slots': total_slots,
+        'occupancy_rate': occupancy_rate,
         'recent_logs': logs[:10],
     }
     return render(request, 'gate/dashboard.html', context)
