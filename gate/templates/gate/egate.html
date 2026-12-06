@@ -140,12 +140,20 @@
                         </div>
                     </div>
 
-                    <div class="yard-slot-highlight d-flex align-items-center justify-content-between mb-3">
-                        <div>
-                            <div class="small fw-medium opacity-75">Vị trí bãi chỉ định</div>
-                            <div class="fs-5 fw-bold tabular-nums">{{ scan_result.yard_location }}</div>
+                    <div class="yard-slot-highlight d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <i class="bi bi-geo-alt-fill fs-3 text-primary"></i>
+                            <div>
+                                <div class="small fw-medium opacity-75">Vị trí bãi chỉ định</div>
+                                <div class="fs-5 fw-bold tabular-nums">{{ scan_result.yard_location }}</div>
+                            </div>
                         </div>
-                        <i class="bi bi-geo-alt-fill fs-3 text-primary"></i>
+                        {% if scan_result.can_view_on_yard %}
+                        <a href="{% url 'yard' %}?highlight={{ scan_result.yard_location }}" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 fw-medium">
+                            <i class="bi bi-grid-3x3-gap"></i>
+                            <span>Xem trên sơ đồ bãi</span>
+                        </a>
+                        {% endif %}
                     </div>
 
                     <div class="table-responsive">

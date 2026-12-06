@@ -1,11 +1,25 @@
 {% extends 'gate/base.html' %}
+{% load l10n %}
 
 {% block title %}Dashboard KPI điều hành — SPMS{% endblock %}
 
 {% block page_title %}Dashboard KPI điều hành{% endblock %}
-{% block page_subtitle %}Cổng &amp; bãi container — 14 ngày gần nhất{% endblock %}
+{% block page_subtitle %}{{ page_subtitle }}{% endblock %}
 
 {% block content %}
+<!-- Top Toolbar: Range Filter Segmented Control -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="small text-muted d-flex align-items-center gap-2">
+        <i class="bi bi-bar-chart-line text-primary"></i>
+        <span>Tổng quan điều hành cổng tự động e-Gate &amp; hiện trạng bãi container</span>
+    </div>
+    <div class="spms-segmented" role="group" aria-label="Chọn khoảng thời gian thống kê">
+        <a href="?range=today" class="spms-seg-item {% if range_key == 'today' %}active{% endif %}">Hôm nay</a>
+        <a href="?range=7d" class="spms-seg-item {% if range_key == '7d' %}active{% endif %}">7 ngày</a>
+        <a href="?range=14d" class="spms-seg-item {% if range_key == '14d' %}active{% endif %}">14 ngày</a>
+    </div>
+</div>
+
 <!-- 4 White KPI Cards -->
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
@@ -16,6 +30,10 @@
                     <div class="kpi-label">Tổng lượt xe qua cổng</div>
                     <div class="kpi-value mt-1">{{ total_scans }}</div>
                     <div class="small text-muted mt-1">lượt quét e-Gate</div>
+                    <div class="kpi-delta mt-2">
+                        <span class="{{ deltas.total.css_class }}">{{ deltas.total.display }}</span>
+                        <span class="text-muted">so với kỳ trước</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -30,7 +48,7 @@
                     <div class="kpi-value mt-1">{{ avg_seconds }}s</div>
                     <div class="progress mt-2" style="height: 6px;">
                         <div class="progress-bar {% if avg_seconds < 180 %}bg-success{% else %}bg-danger{% endif %}" role="progressbar"
-                             style="width: {{ avg_seconds_pct }}%;" aria-valuenow="{{ avg_seconds }}" aria-valuemin="0" aria-valuemax="180"></div>
+                             style="width: {{ avg_seconds_pct|unlocalize }}%;" aria-valuenow="{{ avg_seconds|unlocalize }}" aria-valuemin="0" aria-valuemax="180"></div>
                     </div>
                     <div class="d-flex align-items-center justify-content-between mt-1" style="font-size: 0.75rem;">
                         <span class="text-muted">Mục tiêu &lt; 180s</span>
@@ -39,6 +57,10 @@
                         {% else %}
                             <span class="text-danger fw-semibold">Vượt mục tiêu</span>
                         {% endif %}
+                    </div>
+                    <div class="kpi-delta mt-1">
+                        <span class="{{ deltas.avg_seconds.css_class }}">{{ deltas.avg_seconds.display }}</span>
+                        <span class="text-muted">so với kỳ trước</span>
                     </div>
                 </div>
             </div>
@@ -55,6 +77,10 @@
                     <div class="small text-muted mt-1 tabular-nums">
                         {{ approved_count }} mở · {{ rejected_count }} từ chối
                     </div>
+                    <div class="kpi-delta mt-2">
+                        <span class="{{ deltas.approval_rate.css_class }}">{{ deltas.approval_rate.display }}</span>
+                        <span class="text-muted">so với kỳ trước</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -68,11 +94,12 @@
                     <div class="kpi-label">Tỷ lệ lấp đầy bãi</div>
                     <div class="kpi-value mt-1">{{ occupancy_rate }}%</div>
                     <div class="progress mt-2" style="height: 6px;">
-                        <div class="progress-bar bg-warning" role="progressbar"
-                             style="width: {{ occupancy_rate }}%;" aria-valuenow="{{ occupancy_rate }}" aria-valuemin="0" aria-valuemax="100"></div>
+                        <div class="progress-bar {% if occupancy_rate >= 95 %}bg-danger{% elif occupancy_rate >= 85 %}bg-warning{% else %}bg-primary{% endif %}" role="progressbar"
+                             style="width: {{ occupancy_rate|unlocalize }}%;" aria-valuenow="{{ occupancy_rate|unlocalize }}" aria-valuemin="0" aria-valuemax="100"></div>
                     </div>
-                    <div class="small text-muted mt-1 tabular-nums">
-                        {{ occupied_slots }} / {{ total_slots }} ô
+                    <div class="d-flex align-items-center justify-content-between mt-1 small tabular-nums">
+                        <span class="text-muted">{{ occupied_slots }} / {{ total_slots }} ô</span>
+                        <a href="{% url 'yard' %}" class="text-decoration-none fw-medium">Sơ đồ <i class="bi bi-arrow-right-short"></i></a>
                     </div>
                 </div>
             </div>
@@ -80,17 +107,182 @@
     </div>
 </div>
 
-<!-- Chart & Recent Gate Logs -->
-<div class="row g-4 align-items-start">
-    <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header d-flex align-items-center gap-2">
-                <i class="bi bi-pie-chart text-primary"></i>
-                <span>Tỷ lệ kiểm soát e-Gate</span>
+<!-- Row 1: Chart A (8/12) & Chart B (4/12) -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-8">
+        <div class="card h-100">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-graph-up-arrow text-primary"></i>
+                        <span>Xu hướng lưu lượng &amp; tỷ lệ thông qua</span>
+                    </div>
+                    <div class="chart-card-sub">Cột: lượt quét · Đường: tỷ lệ thông qua (%)</div>
+                </div>
+                <span class="badge-soft-neutral">
+                    {% if range_key == 'today' %}Theo giờ hôm nay{% elif range_key == '7d' %}7 ngày gần nhất{% else %}14 ngày gần nhất{% endif %}
+                </span>
             </div>
-            <div class="card-body py-4">
-                <div class="doughnut-wrapper">
-                    <canvas id="gateChart"></canvas>
+            <div class="card-body">
+                <div class="chart-box">
+                    <canvas id="chartTrend"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history text-primary"></i>
+                    <span>Lưu lượng theo giờ</span>
+                </div>
+                <div class="chart-card-sub">Cột: hôm nay · Đường nét đứt: TB 14 ngày trước</div>
+            </div>
+            <div class="card-body">
+                <div class="chart-box">
+                    <canvas id="chartHourly"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 2: Chart C (6/12) & Chart D (6/12) -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-speedometer text-primary"></i>
+                    <span>Phân bố thời gian xử lý</span>
+                </div>
+                <div class="chart-card-sub">Số lượt quét theo nhóm giây · Cột &gt;45s màu cảnh báo</div>
+            </div>
+            <div class="card-body">
+                <div class="chart-box-sm">
+                    <canvas id="chartProcessing"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-boxes text-primary"></i>
+                        <span>Lấp đầy bãi theo khu</span>
+                    </div>
+                    <div class="chart-card-sub">Hiện trạng 4 khu A–D · ≥85% cảnh báo, ≥95% nguy hiểm</div>
+                </div>
+                <a href="{% url 'yard' %}" class="small text-decoration-none fw-medium">Mở sơ đồ bãi <i class="bi bi-arrow-right-short"></i></a>
+            </div>
+            <div class="card-body">
+                <div class="chart-box-sm">
+                    <canvas id="chartBlockOcc"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 3: Chart E (4/12), Chart F (4/12), Doughnut (4/12) -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6 col-xl-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-shield-exclamation text-danger"></i>
+                    <span>Lý do từ chối</span>
+                </div>
+                <div class="chart-card-sub">Thống kê nguyên nhân giữ đóng barrier trong kỳ</div>
+            </div>
+            <div class="card-body">
+                {% if reject_reasons %}
+                <div class="d-flex flex-column gap-3">
+                    {% for item in reject_reasons %}
+                    <div>
+                        <div class="d-flex align-items-baseline justify-content-between gap-2 mb-1">
+                            <span class="small fw-medium text-dark">{{ item.reason }}</span>
+                            <span class="small fw-semibold tabular-nums text-nowrap text-danger">
+                                {{ item.count }} lượt <span class="text-muted fw-normal">({{ item.pct }}%)</span>
+                            </span>
+                        </div>
+                        <div class="reject-bar-track">
+                            <div class="reject-bar-fill" style="width: {{ item.pct|unlocalize }}%;"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-check-circle fs-2 text-success d-block mb-2 opacity-75"></i>
+                    <div class="small fw-medium">Không có lượt từ chối</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6 col-xl-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-people text-primary"></i>
+                    <span>Hiệu suất ca trực</span>
+                </div>
+                <div class="chart-card-sub">Theo từng nhân viên vận hành cổng e-Gate</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Nhân viên</th>
+                            <th class="text-end">Lượt</th>
+                            <th class="text-end">Thông qua</th>
+                            <th class="text-end">TB</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for op in operators %}
+                        <tr>
+                            <td class="fw-medium">{{ op.name }}</td>
+                            <td class="text-end tabular-nums fw-semibold">{{ op.total }}</td>
+                            <td class="text-end tabular-nums">
+                                <span class="{% if op.approval_rate >= 90 %}text-success{% elif op.approval_rate >= 80 %}text-warning{% else %}text-danger{% endif %} fw-semibold">
+                                    {{ op.approval_rate }}%
+                                </span>
+                            </td>
+                            <td class="text-end tabular-nums text-muted">{{ op.avg_seconds }}s</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-5">Chưa có dữ liệu ca trực trong kỳ.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-12 col-xl-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-pie-chart text-primary"></i>
+                    <span>Tỷ lệ kiểm soát e-Gate</span>
+                </div>
+                <div class="chart-card-sub">Phân loại kết quả mở barrier &amp; từ chối</div>
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center py-3">
+                <div class="doughnut-wrapper w-100">
+                    <div class="doughnut-canvas-box">
+                        <canvas id="gateChart"></canvas>
+                    </div>
                     <div class="doughnut-center">
                         <div class="doughnut-center-val">{{ approval_rate }}%</div>
                         <div class="doughnut-center-lbl">Thông qua</div>
@@ -99,8 +291,11 @@
             </div>
         </div>
     </div>
+</div>
 
-    <div class="col-lg-8">
+<!-- Row 4: Recent Gate Logs Table (10 latest) -->
+<div class="row g-4">
+    <div class="col-12">
         <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between">
                 <span class="d-flex align-items-center gap-2">
@@ -136,7 +331,9 @@
                                 {% if log.scanned_container == 'UNKNOWN' %}
                                     <span class="text-muted small">—</span>
                                 {% else %}
-                                    <span class="cont-no">{{ log.scanned_container }}</span>
+                                    <a href="{% url 'yard' %}?q={{ log.scanned_container }}" class="text-decoration-none">
+                                        <span class="cont-no">{{ log.scanned_container }}</span>
+                                    </a>
                                 {% endif %}
                             </td>
                             <td class="tabular-nums text-nowrap">{{ log.process_seconds }}s</td>
@@ -163,42 +360,323 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ dashboard_data|json_script:"dashboard-data" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 (function () {
-    var ctx = document.getElementById('gateChart');
-    if (!ctx) return;
-    new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-            labels: ['Mở Barrier (Hợp lệ)', 'Từ chối (Cảnh báo)'],
-            datasets: [{
-                data: [{{ approved_count }}, {{ rejected_count }}],
-                backgroundColor: ['#16A34A', '#DC2626'],
-                borderWidth: 2,
-                borderColor: '#FFFFFF',
-                hoverOffset: 4
-            }]
-        },
-        options: {
-            responsive: true,
-            cutout: '70%',
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        usePointStyle: true,
-                        pointStyle: 'circle',
-                        padding: 16,
-                        font: {
-                            family: "'Be Vietnam Pro', system-ui, sans-serif",
-                            size: 12
+    var dataEl = document.getElementById('dashboard-data');
+    if (!dataEl) return;
+    var data = JSON.parse(dataEl.textContent);
+
+    var styles = getComputedStyle(document.documentElement);
+    function cssVar(name, fallback) {
+        var val = styles.getPropertyValue(name);
+        return (val && val.trim()) ? val.trim() : fallback;
+    }
+
+    var cPrimary = cssVar('--spms-primary', '#1565D8');
+    var cTeal = cssVar('--spms-teal', '#0EA5A4');
+    var cMuted = cssVar('--spms-muted', '#64748B');
+    var cWarning = cssVar('--spms-warning', '#F59E0B');
+    var cDanger = cssVar('--spms-danger', '#DC2626');
+    var cSuccess = cssVar('--spms-success', '#16A34A');
+    var cBorder = cssVar('--spms-border', '#E3E8EF');
+
+    Chart.defaults.font.family = "'Be Vietnam Pro', system-ui, -apple-system, sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = cMuted;
+
+    function fmtVi(num, decimals) {
+        if (num === null || num === undefined || isNaN(num)) return '—';
+        var fixed = typeof decimals === 'number' ? Number(num).toFixed(decimals) : String(num);
+        return fixed.replace('.', ',');
+    }
+
+    // Chart A: Trend (bar: counts, line: approval rate on right Y axis)
+    var trendCtx = document.getElementById('chartTrend');
+    if (trendCtx && data.trend) {
+        new Chart(trendCtx, {
+            type: 'bar',
+            data: {
+                labels: data.trend.labels,
+                datasets: [
+                    {
+                        type: 'bar',
+                        label: 'Lượt quét',
+                        data: data.trend.counts,
+                        backgroundColor: 'rgba(21, 101, 216, 0.82)',
+                        hoverBackgroundColor: cPrimary,
+                        borderRadius: 6,
+                        maxBarThickness: 32,
+                        yAxisID: 'y',
+                        order: 2
+                    },
+                    {
+                        type: 'line',
+                        label: data.trend.rate_label || 'Tỷ lệ thông qua (%)',
+                        data: data.trend.approval_rates,
+                        borderColor: cTeal,
+                        backgroundColor: cTeal,
+                        borderWidth: 2.5,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 5,
+                        tension: 0.3,
+                        spanGaps: true,
+                        yAxisID: 'y1',
+                        order: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { usePointStyle: true, padding: 14 }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                if (ctx.datasetIndex === 0) {
+                                    return ctx.dataset.label + ': ' + ctx.parsed.y + ' lượt';
+                                }
+                                return ctx.dataset.label + ': ' + fmtVi(ctx.parsed.y, 1) + '%';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 },
+                        grid: { color: cBorder },
+                        title: { display: true, text: 'Lượt quét' }
+                    },
+                    y1: {
+                        position: 'right',
+                        min: 0,
+                        max: 100,
+                        grid: { drawOnChartArea: false },
+                        ticks: {
+                            callback: function (v) { return v + '%'; }
+                        },
+                        title: { display: true, text: 'Thông qua (%)' }
+                    }
+                }
+            }
+        });
+    }
+
+    // Chart B: Hourly traffic (today bars + 14d average dashed line)
+    var hourlyCtx = document.getElementById('chartHourly');
+    if (hourlyCtx && data.hourly) {
+        new Chart(hourlyCtx, {
+            type: 'bar',
+            data: {
+                labels: data.hourly.labels,
+                datasets: [
+                    {
+                        type: 'bar',
+                        label: 'Hôm nay',
+                        data: data.hourly.today,
+                        backgroundColor: 'rgba(21, 101, 216, 0.82)',
+                        hoverBackgroundColor: cPrimary,
+                        borderRadius: 4,
+                        order: 2
+                    },
+                    {
+                        type: 'line',
+                        label: 'TB 14 ngày trước',
+                        data: data.hourly.avg_14d,
+                        borderColor: cMuted,
+                        backgroundColor: cMuted,
+                        borderWidth: 2,
+                        borderDash: [5, 4],
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                        tension: 0.35,
+                        order: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { usePointStyle: true, padding: 14 }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                if (ctx.datasetIndex === 0) {
+                                    return ctx.dataset.label + ': ' + ctx.parsed.y + ' lượt';
+                                }
+                                return ctx.dataset.label + ': ' + fmtVi(ctx.parsed.y, 1) + ' lượt/giờ';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 },
+                        grid: { color: cBorder }
+                    }
+                }
+            }
+        });
+    }
+
+    // Chart C: Processing time distribution (>45s highlighted in warning color)
+    var procCtx = document.getElementById('chartProcessing');
+    if (procCtx && data.processing) {
+        var procColors = data.processing.labels.map(function (lbl) {
+            return lbl === '>45s' ? cWarning : cPrimary;
+        });
+        new Chart(procCtx, {
+            type: 'bar',
+            data: {
+                labels: data.processing.labels,
+                datasets: [{
+                    label: 'Số lượt quét',
+                    data: data.processing.counts,
+                    backgroundColor: procColors,
+                    borderRadius: 6,
+                    maxBarThickness: 42
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                return ctx.parsed.y + ' lượt';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 },
+                        grid: { color: cBorder }
+                    }
+                }
+            }
+        });
+    }
+
+    // Chart D: Occupancy by block (horizontal bar, 0-100%, >=85% warning, >=95% danger)
+    var blockCtx = document.getElementById('chartBlockOcc');
+    if (blockCtx && data.block_occupancy) {
+        var blockLabels = data.block_occupancy.map(function (b) {
+            return b.label + ' (' + b.detail + ')';
+        });
+        var blockRates = data.block_occupancy.map(function (b) { return b.rate; });
+        var blockColors = data.block_occupancy.map(function (b) {
+            if (b.rate >= 95) return cDanger;
+            if (b.rate >= 85) return cWarning;
+            return cPrimary;
+        });
+        new Chart(blockCtx, {
+            type: 'bar',
+            data: {
+                labels: blockLabels,
+                datasets: [{
+                    label: 'Tỷ lệ lấp đầy',
+                    data: blockRates,
+                    backgroundColor: blockColors,
+                    borderRadius: 6,
+                    barThickness: 24
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                var b = data.block_occupancy[ctx.dataIndex];
+                                return fmtVi(b.rate, 1) + '% (' + b.detail + ')';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        min: 0,
+                        max: 100,
+                        grid: { color: cBorder },
+                        ticks: {
+                            callback: function (v) { return v + '%'; }
+                        }
+                    },
+                    y: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    // Existing Doughnut Chart (now fed from json_script)
+    var gateCtx = document.getElementById('gateChart');
+    if (gateCtx && data.doughnut) {
+        new Chart(gateCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Mở Barrier (Hợp lệ)', 'Từ chối (Cảnh báo)'],
+                datasets: [{
+                    data: [data.doughnut.approved, data.doughnut.rejected],
+                    backgroundColor: [cSuccess, cDanger],
+                    borderWidth: 2,
+                    borderColor: '#FFFFFF',
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            padding: 14
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                return ctx.label + ': ' + ctx.parsed + ' lượt';
+                            }
                         }
                     }
                 }
             }
-        }
-    });
+        });
+    }
 })();
 </script>
 {% endblock %}

@@ -1,17 +1,36 @@
 import random
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Avg, Q
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from .analytics import (
+    compute_kpi_delta,
+    daily_series,
+    get_range_bounds,
+    get_range_subtitle,
+    hourly_series,
+    kpi_summary,
+    normalize_range_key,
+    occupancy_by_block,
+    operator_performance,
+    processing_buckets,
+    reject_reasons,
+)
 from .models import User, VehicleBooking, GateLog, YardSlot
 from .services import OCRService
+from .yard import (
+    build_yard_map,
+    find_next_free_slot,
+    is_valid_slot_code,
+    parse_slot_code,
+)
 
 
 # ================= 1. AUTH CONTROLLER (UC_43) =================
@@ -173,7 +192,7 @@ def egate_view(request):
             # Luồng chính: Tìm ô bãi trống & cấp tọa độ
             assigned_slot = "Khu vực xuất hàng (Gate Out)"
             if booking.action_type == 'DROP_OFF':
-                empty_slot = YardSlot.objects.filter(is_occupied=False).first()
+                empty_slot = find_next_free_slot()
                 if empty_slot:
                     empty_slot.is_occupied = True
                     empty_slot.container_no = cont
@@ -202,6 +221,7 @@ def egate_view(request):
                 'booking_code': booking.booking_code,
                 'action_type': booking.get_action_type_display(),
                 'yard_location': assigned_slot,
+                'can_view_on_yard': booking.action_type == 'DROP_OFF' and is_valid_slot_code(assigned_slot),
                 'seconds': elapsed,
             }
         else:
@@ -240,30 +260,181 @@ def egate_view(request):
 
 @login_required
 def dashboard_view(request):
-    logs = GateLog.objects.all()
-    total_scans = logs.count()
-    approved_count = logs.filter(gate_result='APPROVED').count()
-    rejected_count = logs.filter(gate_result='REJECTED').count()
+    range_key = normalize_range_key(request.GET.get('range'))
+    now = timezone.localtime(timezone.now())
+    start, end, prev_start, prev_end = get_range_bounds(range_key, now)
 
-    approval_rate = round((approved_count / total_scans * 100), 1) if total_scans > 0 else 0
-    avg_seconds = logs.aggregate(Avg('process_seconds'))['process_seconds__avg']
-    avg_seconds = round(avg_seconds, 1) if avg_seconds else 0
-    avg_seconds_pct = min(round((avg_seconds / 180) * 100), 100) if avg_seconds else 0
+    current_logs = list(
+        GateLog.objects.select_related('operator').filter(
+            created_at__gte=start,
+            created_at__lte=end,
+        )
+    )
+    prev_filter = {'created_at__gte': prev_start}
+    if prev_end == start:
+        prev_filter['created_at__lt'] = prev_end
+    else:
+        prev_filter['created_at__lte'] = prev_end
+    prev_logs = list(GateLog.objects.filter(**prev_filter))
 
-    occupied_slots = YardSlot.objects.filter(is_occupied=True).count()
-    total_slots = YardSlot.objects.count()
-    occupancy_rate = round((occupied_slots / total_slots * 100), 1) if total_slots > 0 else 0
+    kpi = kpi_summary(current_logs)
+    prev_kpi = kpi_summary(prev_logs)
+
+    deltas = {
+        'total': compute_kpi_delta(kpi['total'], prev_kpi['total'], higher_is_better=True),
+        'avg_seconds': compute_kpi_delta(kpi['avg_seconds'], prev_kpi['avg_seconds'], higher_is_better=False),
+        'approval_rate': compute_kpi_delta(kpi['approval_rate'], prev_kpi['approval_rate'], higher_is_better=True),
+    }
+
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    hourly_logs = list(
+        GateLog.objects.filter(
+            created_at__gte=today_start - timedelta(days=14),
+            created_at__lte=now,
+        )
+    )
+
+    trend_data = daily_series(current_logs, start, end)
+    hourly_data = hourly_series(hourly_logs, now=now, history_days=14)
+    processing_data = processing_buckets(current_logs)
+    block_occ_data = occupancy_by_block()
+    reject_data = reject_reasons(current_logs)
+    operator_data = operator_performance(current_logs)
+
+    occupied_slots = sum(b['occupied'] for b in block_occ_data)
+    total_slots = sum(b['total'] for b in block_occ_data)
+    occupancy_rate = round((occupied_slots / total_slots) * 100, 1) if total_slots > 0 else 0.0
+    avg_seconds_pct = min(round((kpi['avg_seconds'] / 180) * 100), 100) if kpi['avg_seconds'] else 0
+
+    dashboard_data = {
+        'range': range_key,
+        'kpi': {
+            **kpi,
+            'occupied_slots': occupied_slots,
+            'total_slots': total_slots,
+            'occupancy_rate': occupancy_rate,
+        },
+        'trend': trend_data,
+        'hourly': hourly_data,
+        'processing': processing_data,
+        'block_occupancy': block_occ_data,
+        'reject_reasons': reject_data,
+        'operators': operator_data,
+        'doughnut': {
+            'approved': kpi['approved'],
+            'rejected': kpi['rejected'],
+            'approval_rate': kpi['approval_rate'],
+        },
+    }
 
     context = {
-        'total_scans': total_scans,
-        'approved_count': approved_count,
-        'rejected_count': rejected_count,
-        'approval_rate': approval_rate,
-        'avg_seconds': avg_seconds,
+        'range_key': range_key,
+        'page_subtitle': get_range_subtitle(range_key),
+        'kpi': kpi,
+        'deltas': deltas,
+        'total_scans': kpi['total'],
+        'approved_count': kpi['approved'],
+        'rejected_count': kpi['rejected'],
+        'approval_rate': kpi['approval_rate'],
+        'avg_seconds': kpi['avg_seconds'],
         'avg_seconds_pct': avg_seconds_pct,
         'occupied_slots': occupied_slots,
         'total_slots': total_slots,
         'occupancy_rate': occupancy_rate,
-        'recent_logs': logs[:10],
+        'reject_reasons': reject_data,
+        'operators': operator_data,
+        'block_occupancy': block_occ_data,
+        'recent_logs': GateLog.objects.all()[:10],
+        'dashboard_data': dashboard_data,
     }
     return render(request, 'gate/dashboard.html', context)
+
+
+# ================= 4. YARD MAP & CONTAINER LOOKUP =================
+@login_required
+def yard_view(request):
+    raw_q = request.GET.get('q', '')
+    q = re.sub(r'\s+', '', raw_q).upper()
+    raw_highlight = request.GET.get('highlight', '').strip().upper()
+
+    search_result = None
+    effective_highlight = raw_highlight or None
+
+    if q:
+        slot = YardSlot.objects.filter(container_no=q, is_occupied=True).first()
+        bookings_qs = VehicleBooking.objects.select_related('user').filter(
+            container_no=q
+        ).order_by('-scheduled_time', '-id')
+        if request.user.role == 'CUSTOMER':
+            bookings_qs = bookings_qs.filter(user=request.user)
+        bookings_list = list(bookings_qs)
+
+        logs_list = list(
+            GateLog.objects.select_related('operator', 'booking')
+            .filter(scanned_container=q)
+            .order_by('-created_at')
+        )
+
+        timeline = []
+        for b in bookings_list:
+            timeline.append({
+                'kind': 'booking',
+                'timestamp': timezone.localtime(b.scheduled_time),
+                'booking_code': b.booking_code,
+                'action_type': b.action_type,
+                'action_display': b.get_action_type_display(),
+                'customer_name': b.user.full_name or b.user.username,
+                'plate_number': b.plate_number,
+                'status': b.status,
+                'status_display': b.get_status_display(),
+                'yard_location': b.yard_location,
+            })
+        for log in logs_list:
+            timeline.append({
+                'kind': 'log',
+                'timestamp': timezone.localtime(log.created_at),
+                'gate_result': log.gate_result,
+                'result_display': log.get_gate_result_display(),
+                'operator_name': log.operator.full_name or log.operator.username,
+                'process_seconds': log.process_seconds,
+                'plate_number': log.scanned_plate,
+                'reject_reason': log.reject_reason,
+            })
+        timeline.sort(key=lambda item: item['timestamp'], reverse=True)
+
+        slot_parts = None
+        if slot:
+            parsed = parse_slot_code(slot.slot_code)
+            if parsed:
+                slot_parts = {
+                    'block': parsed[0],
+                    'bay': f"{parsed[1]:02d}",
+                    'row': f"{parsed[2]:02d}",
+                    'tier': f"{parsed[3]:02d}",
+                    'stack_code': f"{parsed[0]}-{parsed[1]:02d}-{parsed[2]:02d}",
+                }
+            if not effective_highlight:
+                effective_highlight = slot.slot_code
+
+        found = bool(slot or bookings_list or logs_list)
+        search_result = {
+            'query': q,
+            'found': found,
+            'not_found': not found,
+            'slot': slot,
+            'slot_parts': slot_parts,
+            'bookings': bookings_list,
+            'logs': logs_list,
+            'timeline': timeline,
+        }
+
+    yard_data = build_yard_map(highlight=effective_highlight)
+
+    return render(request, 'gate/yard.html', {
+        'yard_data': yard_data,
+        'totals': yard_data['totals'],
+        'blocks': yard_data['blocks'],
+        'q': q,
+        'search_result': search_result,
+        'highlight': yard_data['highlight'],
+    })

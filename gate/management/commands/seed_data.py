@@ -8,6 +8,15 @@ from django.db.models import Avg
 from django.utils import timezone
 
 from gate.models import GateLog, User, VehicleBooking, YardSlot
+from gate.yard import build_stacks_by_block, pick_lowest_free_slot_in_block
+
+# Mục tiêu số ô lấp đầy theo khu (mỗi khu 72 ô): A ≈ 87.5%, B ≈ 73.6%, C ≈ 63.9%, D ≈ 54.2% (tổng 201/288 ≈ 69.8%)
+BLOCK_OCCUPANCY_TARGETS = {
+    'A': 63,
+    'B': 53,
+    'C': 46,
+    'D': 39,
+}
 
 ISO6346_CHAR_VALUES = {
     'A': 10, 'B': 12, 'C': 13, 'D': 14, 'E': 15, 'F': 16, 'G': 17,
@@ -74,7 +83,7 @@ def _generate_plate() -> str:
 
 
 class Command(BaseCommand):
-    help = "Tạo dữ liệu mẫu thực tế (14 ngày vận hành + bãi container + phiên demo) cho SPMS"
+    help = "Tạo dữ liệu mẫu thực tế (28 ngày vận hành + bãi container + phiên demo) cho SPMS"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -165,12 +174,18 @@ class Command(BaseCommand):
                             )
             YardSlot.objects.bulk_create(slot_objects)
             all_slots = list(YardSlot.objects.all())
-            shuffled_slots = all_slots[:]
-            random.shuffle(shuffled_slots)
+            stacks_by_block = build_stacks_by_block(all_slots)
 
-            # 3. Sinh mốc thời gian quét trong 14 ngày qua + hôm nay
+            # Lập kế hoạch phân bổ theo mục tiêu từng khu (A > B > C > D), trộn thứ tự chọn khu
+            block_allocation_plan = []
+            for blk, target_cnt in BLOCK_OCCUPANCY_TARGETS.items():
+                block_allocation_plan.extend([blk] * target_cnt)
+            random.shuffle(block_allocation_plan)
+
+            # 3. Sinh mốc thời gian quét trong 28 ngày qua + hôm nay
             scan_timestamps = []
-            for day_offset in range(14, 0, -1):
+            # 28 ngày quá khứ: Dashboard "14 ngày" có kỳ trước đầy đủ để so sánh
+            for day_offset in range(28, 0, -1):
                 day_date = (now - timedelta(days=day_offset)).date()
                 daily_count = random.randint(25, 31)
                 day_times = []
@@ -219,10 +234,10 @@ class Command(BaseCommand):
             action_flags = ['DROP_OFF'] * dropoff_total + ['PICK_UP'] * (approved_total - dropoff_total)
             random.shuffle(action_flags)
 
-            # Giữ tối đa ~180 ô cho DROP_OFF gần nhất đang tồn bãi, phần còn lại top-up để đạt ~70%
-            max_live_dropoff_slots = min(dropoff_total, 180)
+            # Giữ tối đa ~175 ô cho DROP_OFF gần nhất đang tồn bãi, phần còn lại top-up để đạt đúng mục tiêu từng khu
+            max_live_dropoff_slots = min(dropoff_total, 175, len(block_allocation_plan))
             live_dropoff_start_idx = dropoff_total - max_live_dropoff_slots
-            slot_cursor = 0
+            plan_cursor = 0
 
             used_containers = {'MSKU1234567'}
             day_counters = defaultdict(int)
@@ -254,13 +269,17 @@ class Command(BaseCommand):
                     b_code = next_booking_code(sched_dt)
 
                     if action_type == 'DROP_OFF':
-                        if dropoff_seen >= live_dropoff_start_idx and slot_cursor < len(shuffled_slots):
-                            slot = shuffled_slots[slot_cursor]
-                            slot_cursor += 1
-                            slot.is_occupied = True
-                            slot.container_no = cont
-                            slots_to_update.append(slot)
-                            yard_loc = slot.slot_code
+                        if dropoff_seen >= live_dropoff_start_idx and plan_cursor < len(block_allocation_plan):
+                            target_block = block_allocation_plan[plan_cursor]
+                            plan_cursor += 1
+                            slot = pick_lowest_free_slot_in_block(stacks_by_block, target_block, rng=random)
+                            if slot is not None:
+                                slot.is_occupied = True
+                                slot.container_no = cont
+                                slots_to_update.append(slot)
+                                yard_loc = slot.slot_code
+                            else:
+                                yard_loc = random.choice(all_slots).slot_code
                         else:
                             yard_loc = random.choice(all_slots).slot_code
                         dropoff_seen += 1
@@ -319,11 +338,13 @@ class Command(BaseCommand):
                             (None, operator, plate, cont, process_sec, 'REJECTED', reason, scan_dt)
                         )
 
-            # 4. Bổ sung container tồn bãi ngẫu nhiên để tổng lấp đầy ≈ 68–72% (~202/288 ô)
-            target_occupied = random.randint(198, 206)
-            while slot_cursor < target_occupied and slot_cursor < len(shuffled_slots):
-                slot = shuffled_slots[slot_cursor]
-                slot_cursor += 1
+            # 4. Bổ sung container tồn bãi theo bất biến xếp chồng để đạt mục tiêu từng khu (tổng ≈ 69.8%)
+            while plan_cursor < len(block_allocation_plan):
+                target_block = block_allocation_plan[plan_cursor]
+                plan_cursor += 1
+                slot = pick_lowest_free_slot_in_block(stacks_by_block, target_block, rng=random)
+                if slot is None:
+                    continue
                 slot.is_occupied = True
                 slot.container_no = _generate_container_no(used_containers)
                 slots_to_update.append(slot)

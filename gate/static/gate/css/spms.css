@@ -924,3 +924,443 @@ body {
     color: var(--spms-muted);
     margin-top: 0.15rem;
 }
+
+
+/* === SPEC 02 === */
+
+/* Dashboard Range Segmented Control */
+.spms-segmented {
+    display: inline-flex;
+    align-items: center;
+    background-color: var(--spms-surface);
+    border: 1px solid var(--spms-border);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.spms-seg-item {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.36rem 0.85rem;
+    border-radius: 7px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--spms-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.spms-seg-item:hover {
+    color: var(--spms-text);
+    background-color: #F1F5F9;
+}
+
+.spms-seg-item.active {
+    background-color: var(--spms-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+/* KPI Period-over-Period Delta */
+.kpi-delta {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+}
+
+.kpi-delta-good {
+    color: var(--spms-success);
+    font-weight: 600;
+}
+
+.kpi-delta-bad {
+    color: var(--spms-danger);
+    font-weight: 600;
+}
+
+.kpi-delta-neutral {
+    color: var(--spms-muted);
+    font-weight: 600;
+}
+
+/* Dashboard Chart Containers */
+.chart-card-sub {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--spms-muted);
+    margin-top: 0.15rem;
+}
+
+.chart-box {
+    position: relative;
+    height: 290px;
+    width: 100%;
+}
+
+.chart-box-sm {
+    position: relative;
+    height: 245px;
+    width: 100%;
+}
+
+.doughnut-canvas-box {
+    position: relative;
+    height: 240px;
+    width: 100%;
+}
+
+/* Reject Reasons Pure HTML Bars */
+.reject-bar-track {
+    width: 100%;
+    height: 7px;
+    background-color: #F1F5F9;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.reject-bar-fill {
+    height: 100%;
+    background-color: var(--spms-danger);
+    border-radius: 999px;
+    min-width: 4px;
+}
+
+/* Yard Map Legend & Occupancy Shades (4 shades of --spms-primary / --spms-navy) */
+.yard-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--spms-text);
+    white-space: nowrap;
+}
+
+.yard-legend-swatch {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.yard-h-0 {
+    background-color: #F1F5F9;
+    color: #64748B;
+    border-color: #CBD5E1;
+}
+
+.yard-h-1 {
+    background-color: #DBEAFE;
+    color: #1E3A8A;
+    border-color: #93C5FD;
+}
+
+.yard-h-2 {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    border-color: #1D4ED8;
+}
+
+.yard-h-3 {
+    background-color: var(--spms-navy);
+    color: #FFFFFF;
+    border-color: var(--spms-navy);
+}
+
+/* Yard Map Layout & 2x2 Blocks Grid */
+.yard-layout {
+    display: block;
+}
+
+.yard-map-area {
+    min-width: 0;
+}
+
+.yard-blocks-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+@media (min-width: 1200px) {
+    .yard-layout {
+        display: flex;
+        align-items: flex-start;
+        gap: 1.25rem;
+    }
+
+    .yard-map-area {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .yard-blocks-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+}
+
+.yard-block-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background-color: var(--spms-navy);
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.yard-matrix {
+    display: grid;
+    grid-template-columns: 26px repeat(6, minmax(0, 1fr));
+    gap: 5px;
+    align-items: center;
+}
+
+.yard-axis-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--spms-muted);
+    text-align: center;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.yard-row-label {
+    text-align: left;
+    padding-left: 2px;
+}
+
+.yard-stack-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px 4px;
+    min-height: 46px;
+    border-radius: 7px;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.yard-stack-cell:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+}
+
+.yard-stack-cell.is-selected {
+    border: 2px solid var(--spms-teal) !important;
+    box-shadow: 0 0 0 3px rgba(14, 165, 164, 0.28);
+}
+
+.yard-stack-cell.is-highlighted {
+    border: 2px solid var(--spms-teal) !important;
+    animation: yardPulse 0.75s ease-in-out 3;
+}
+
+@keyframes yardPulse {
+    0%, 100% {
+        box-shadow: 0 0 0 2px rgba(14, 165, 164, 0.25);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 0 0 7px rgba(14, 165, 164, 0.55);
+        transform: scale(1.06);
+    }
+}
+
+.yard-tier-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 72%;
+    max-width: 30px;
+}
+
+.yard-tier-bar {
+    display: block;
+    height: 4px;
+    border-radius: 2px;
+    background-color: rgba(15, 23, 42, 0.12);
+}
+
+.yard-h-2 .yard-tier-bar,
+.yard-h-3 .yard-tier-bar {
+    background-color: rgba(255, 255, 255, 0.26);
+}
+
+.yard-h-1 .yard-tier-bar.filled {
+    background-color: var(--spms-primary);
+}
+
+.yard-h-2 .yard-tier-bar.filled {
+    background-color: #FFFFFF;
+}
+
+.yard-h-3 .yard-tier-bar.filled {
+    background-color: var(--spms-teal);
+}
+
+.yard-stack-count {
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* Yard Detail Panel (Bootstrap 5.3 offcanvas-xl background & layout override) */
+.yard-detail-panel {
+    background-color: var(--spms-surface) !important;
+    color: var(--spms-text);
+}
+
+.yard-detail-header {
+    border-bottom: 1px solid var(--spms-border);
+    padding: 0.9rem 1.15rem;
+}
+
+.yard-detail-body {
+    padding: 1.15rem;
+}
+
+@media (min-width: 1200px) {
+    .yard-detail-panel.offcanvas-xl {
+        flex: 0 0 360px;
+        width: 360px;
+        position: sticky;
+        top: 84px;
+        max-height: calc(100vh - 104px);
+        background-color: var(--spms-surface) !important;
+        border: 1px solid var(--spms-border) !important;
+        border-radius: var(--bs-border-radius);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        visibility: visible !important;
+    }
+
+    .yard-detail-panel.offcanvas-xl .offcanvas-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.9rem 1.15rem;
+        border-bottom: 1px solid var(--spms-border);
+    }
+
+    .yard-detail-panel.offcanvas-xl .offcanvas-body {
+        display: block;
+        padding: 1.15rem;
+        overflow-y: auto;
+    }
+}
+
+.yard-detail-summary {
+    background-color: #F8FAFC;
+    border: 1px solid var(--spms-border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+}
+
+.yard-tier-item {
+    border: 1px solid var(--spms-border);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    background-color: var(--spms-surface);
+}
+
+.yard-tier-item.is-empty {
+    background-color: #F8FAFC;
+    border-style: dashed;
+}
+
+.yard-tier-item.is-target {
+    border-color: var(--spms-teal);
+    border-left: 4px solid var(--spms-teal);
+    background-color: #F0FDFA;
+}
+
+/* Container Lookup Result & Vertical Timeline */
+.yard-lookup-loc {
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+}
+
+.yard-loc-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.8rem;
+    border-radius: 8px;
+    background-color: var(--spms-navy);
+    color: #FFFFFF;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.yard-coord-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    background-color: #FFFFFF;
+    border: 1px solid #BFDBFE;
+    font-size: 0.8rem;
+    color: var(--spms-text);
+}
+
+.yard-timeline {
+    position: relative;
+    padding-left: 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.yard-timeline::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    background-color: var(--spms-border);
+}
+
+.yard-timeline-item {
+    position: relative;
+}
+
+.yard-timeline-dot {
+    position: absolute;
+    left: -1.35rem;
+    top: 0.55rem;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 0 1px var(--spms-border);
+}
+
+.yard-timeline-dot.dot-booking { background-color: var(--spms-primary); }
+.yard-timeline-dot.dot-approved { background-color: var(--spms-success); }
+.yard-timeline-dot.dot-rejected { background-color: var(--spms-danger); }
+
+.yard-timeline-card {
+    background-color: #F8FAFC;
+    border: 1px solid var(--spms-border);
+    border-radius: 10px;
+    padding: 0.7rem 0.9rem;
+}

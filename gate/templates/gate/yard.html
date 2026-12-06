@@ -1,0 +1,531 @@
+{% extends 'gate/base.html' %}
+
+{% block title %}Sơ đồ bãi container — SPMS{% endblock %}
+
+{% block page_title %}Sơ đồ bãi container{% endblock %}
+{% block page_subtitle %}4 khu · 24 bay · 288 vị trí — cập nhật theo thời gian thực{% endblock %}
+
+{% block content %}
+<!-- Top Summary Cards -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+        <div class="stat-mini-card">
+            <div>
+                <div class="kpi-label">Tổng vị trí</div>
+                <div class="fs-4 fw-bold tabular-nums">{{ totals.total }}</div>
+            </div>
+            <span class="kpi-icon kpi-icon-primary"><i class="bi bi-grid-3x3-gap"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-mini-card">
+            <div>
+                <div class="kpi-label">Đã sử dụng</div>
+                <div class="fs-4 fw-bold tabular-nums">{{ totals.occupied }}</div>
+            </div>
+            <span class="kpi-icon kpi-icon-teal"><i class="bi bi-box-seam"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-mini-card">
+            <div>
+                <div class="kpi-label">Còn trống</div>
+                <div class="fs-4 fw-bold tabular-nums text-success">{{ totals.free }}</div>
+            </div>
+            <span class="kpi-icon kpi-icon-success"><i class="bi bi-check2-square"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-mini-card">
+            <div>
+                <div class="kpi-label">Tỷ lệ lấp đầy</div>
+                <div class="fs-4 fw-bold tabular-nums">{{ totals.rate }}%</div>
+            </div>
+            <span class="kpi-icon kpi-icon-warning"><i class="bi bi-pie-chart"></i></span>
+        </div>
+    </div>
+</div>
+
+<!-- Search & Legend Toolbar -->
+<div class="card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-6">
+                <form method="GET" action="{% url 'yard' %}" class="d-flex gap-2">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" value="{{ q }}" class="form-control text-uppercase"
+                               placeholder="Nhập mã container (VD: MSKU1234565)" aria-label="Tra cứu mã container">
+                        {% if q %}
+                        <a href="{% url 'yard' %}" class="btn btn-outline-secondary" title="Xoá bộ lọc" aria-label="Xoá bộ lọc">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                    <button type="submit" class="btn btn-primary text-nowrap fw-medium px-3">Tra cứu</button>
+                </form>
+            </div>
+            <div class="col-lg-6">
+                <div class="d-flex flex-wrap align-items-center justify-content-lg-end gap-3 small">
+                    <span class="text-muted fw-medium">Chiều cao chồng:</span>
+                    <span class="yard-legend-item">
+                        <span class="yard-legend-swatch yard-h-0"></span>Trống (0)
+                    </span>
+                    <span class="yard-legend-item">
+                        <span class="yard-legend-swatch yard-h-1"></span>1 tầng
+                    </span>
+                    <span class="yard-legend-item">
+                        <span class="yard-legend-swatch yard-h-2"></span>2 tầng
+                    </span>
+                    <span class="yard-legend-item">
+                        <span class="yard-legend-swatch yard-h-3"></span>Đầy (3)
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Container Lookup Result Card -->
+{% if search_result %}
+<div class="card mb-4 border-primary-subtle">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-search text-primary"></i>
+            <span>Kết quả tra cứu</span>
+            <span class="cont-no">{{ search_result.query }}</span>
+        </div>
+        {% if search_result.slot %}
+            <span class="badge-soft-success"><i class="bi bi-geo-alt-fill"></i> Đang trong bãi</span>
+        {% elif search_result.found %}
+            <span class="badge-soft-neutral"><i class="bi bi-clock-history"></i> Có lịch sử (không trong bãi)</span>
+        {% else %}
+            <span class="badge-soft-danger"><i class="bi bi-exclamation-circle"></i> Không tìm thấy</span>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% if search_result.not_found %}
+            <div class="text-center py-3">
+                <i class="bi bi-box-seam fs-2 text-muted d-block mb-2"></i>
+                <div class="fw-semibold text-dark mb-1">Không tìm thấy container {{ search_result.query }} trong hệ thống</div>
+                <div class="small text-muted">
+                    Gợi ý: kiểm tra lại mã container theo chuẩn ISO 6346 gồm 4 chữ cái đầu và 7 chữ số (VD: <span class="cont-no">MSKU1234565</span>).
+                </div>
+            </div>
+        {% else %}
+            {% if search_result.slot %}
+            <div class="yard-lookup-loc mb-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <div class="yard-loc-badge tabular-nums">{{ search_result.slot.slot_code }}</div>
+                        {% if search_result.slot_parts %}
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="yard-coord-pill">Khu <strong>{{ search_result.slot_parts.block }}</strong></span>
+                            <span class="yard-coord-pill">Bay <strong>{{ search_result.slot_parts.bay }}</strong></span>
+                            <span class="yard-coord-pill">Hàng <strong>{{ search_result.slot_parts.row }}</strong></span>
+                            <span class="yard-coord-pill">Tầng <strong>{{ search_result.slot_parts.tier }}</strong></span>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm fw-medium" id="btnLocateSlot" data-slot-code="{{ search_result.slot.slot_code }}">
+                        <i class="bi bi-crosshair me-1"></i>Định vị trên sơ đồ
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="small fw-semibold text-uppercase text-muted mb-3" style="letter-spacing: 0.04em;">
+                Dòng thời gian phiếu hẹn &amp; qua cổng
+            </div>
+            {% if search_result.timeline %}
+            <div class="yard-timeline">
+                {% for ev in search_result.timeline %}
+                <div class="yard-timeline-item">
+                    <span class="yard-timeline-dot {% if ev.kind == 'booking' %}dot-booking{% elif ev.gate_result == 'APPROVED' %}dot-approved{% else %}dot-rejected{% endif %}"></span>
+                    <div class="yard-timeline-card">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                            {% if ev.kind == 'booking' %}
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="fw-semibold text-primary tabular-nums">{{ ev.booking_code }}</span>
+                                    <span class="small fw-medium">{{ ev.action_display }}</span>
+                                    {% if ev.status == 'COMPLETED' %}
+                                        <span class="badge-soft-success">{{ ev.status_display }}</span>
+                                    {% elif ev.status == 'PENDING' %}
+                                        <span class="badge-soft-warning">{{ ev.status_display }}</span>
+                                    {% else %}
+                                        <span class="badge-soft-danger">{{ ev.status_display }}</span>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="fw-semibold">Lượt quét e-Gate</span>
+                                    {% if ev.gate_result == 'APPROVED' %}
+                                        <span class="badge-soft-success"><i class="bi bi-check2"></i> {{ ev.result_display }}</span>
+                                    {% else %}
+                                        <span class="badge-soft-danger"><i class="bi bi-x"></i> {{ ev.result_display }}</span>
+                                    {% endif %}
+                                    <span class="small text-muted tabular-nums">{{ ev.process_seconds }}s</span>
+                                </div>
+                            {% endif %}
+                            <span class="small text-muted tabular-nums">{{ ev.timestamp|date:"H:i d/m/Y" }}</span>
+                        </div>
+
+                        {% if ev.kind == 'booking' %}
+                        <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+                            <span><i class="bi bi-building me-1"></i>{{ ev.customer_name }}</span>
+                            <span><span class="plate">{{ ev.plate_number }}</span></span>
+                            {% if ev.yard_location %}
+                            <span><i class="bi bi-geo-alt me-1"></i>{{ ev.yard_location }}</span>
+                            {% endif %}
+                        </div>
+                        {% else %}
+                        <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+                            <span><i class="bi bi-person-badge me-1"></i>{{ ev.operator_name }}</span>
+                            {% if ev.plate_number != 'UNKNOWN' %}
+                            <span><span class="plate">{{ ev.plate_number }}</span></span>
+                            {% endif %}
+                            {% if ev.reject_reason %}
+                            <span class="text-danger"><i class="bi bi-info-circle me-1"></i>{{ ev.reject_reason }}</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="small text-muted py-2">
+                Container đang tồn bãi; chưa có bản ghi phiếu hẹn hoặc lượt quét e-Gate phù hợp phạm vi xem.
+            </div>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Main Yard Layout: 4 Blocks Grid + Fixed Right Detail Panel (>= xl) / Offcanvas (< xl) -->
+<div class="yard-layout">
+    <div class="yard-map-area">
+        <div id="yardBlocksGrid" class="yard-blocks-grid" aria-label="Sơ đồ 4 khu bãi container"></div>
+    </div>
+
+    <aside class="offcanvas-xl offcanvas-end yard-detail-panel" tabindex="-1" id="yardDetailPanel" aria-labelledby="yardDetailTitle">
+        <div class="offcanvas-header yard-detail-header">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-layers text-primary"></i>
+                <h2 class="h6 fw-semibold mb-0" id="yardDetailTitle">Chi tiết chồng container</h2>
+            </div>
+            <button type="button" class="btn-close d-xl-none" data-bs-dismiss="offcanvas" data-bs-target="#yardDetailPanel" aria-label="Đóng"></button>
+        </div>
+        <div class="offcanvas-body yard-detail-body" id="yardDetailBody">
+            <div class="text-center text-muted py-5 px-2">
+                <i class="bi bi-hand-index-thumb fs-1 d-block mb-2 opacity-50"></i>
+                <div class="fw-semibold text-dark small mb-1">Chưa chọn vị trí nào</div>
+                <div class="small">Bấm vào một chồng container trên sơ đồ để xem chi tiết từng tầng (tầng 3 xuống tầng 1).</div>
+            </div>
+        </div>
+    </aside>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ yard_data|json_script:"yard-data" }}
+<script>
+(function () {
+    var dataEl = document.getElementById('yard-data');
+    var gridEl = document.getElementById('yardBlocksGrid');
+    var detailBody = document.getElementById('yardDetailBody');
+    var panelEl = document.getElementById('yardDetailPanel');
+    if (!dataEl || !gridEl || !detailBody) return;
+
+    var yardData = JSON.parse(dataEl.textContent);
+    var stackIndex = {};
+    var stackButtons = {};
+    var selectedStackCode = null;
+
+    function pad2(n) {
+        return String(n).padStart(2, '0');
+    }
+
+    function fmtPct(val) {
+        return String(val).replace('.', ',');
+    }
+
+    function buildBlockCard(block) {
+        var card = document.createElement('div');
+        card.className = 'card yard-block-card';
+
+        // Header
+        var header = document.createElement('div');
+        header.className = 'card-header py-2 px-3';
+
+        var topRow = document.createElement('div');
+        topRow.className = 'd-flex align-items-center justify-content-between gap-2 mb-1';
+
+        var title = document.createElement('span');
+        title.className = 'fw-semibold d-flex align-items-center gap-2';
+        title.innerHTML = '<span class="yard-block-badge">' + block.code + '</span><span>Khu ' + block.code + '</span>';
+
+        var stats = document.createElement('span');
+        stats.className = 'small text-muted tabular-nums fw-medium';
+        stats.textContent = block.occupied + '/' + block.total + ' ô · ' + fmtPct(Math.round(block.rate)) + '%';
+
+        topRow.appendChild(title);
+        topRow.appendChild(stats);
+
+        var prog = document.createElement('div');
+        prog.className = 'progress';
+        prog.style.height = '5px';
+        var bar = document.createElement('div');
+        var barTone = 'bg-primary';
+        if (block.rate >= 95) barTone = 'bg-danger';
+        else if (block.rate >= 85) barTone = 'bg-warning';
+        bar.className = 'progress-bar ' + barTone;
+        bar.style.width = block.rate + '%';
+        prog.appendChild(bar);
+
+        header.appendChild(topRow);
+        header.appendChild(prog);
+        card.appendChild(header);
+
+        // Body: 6 bays x 4 rows matrix
+        var body = document.createElement('div');
+        body.className = 'card-body p-2 p-sm-3';
+
+        var matrix = document.createElement('div');
+        matrix.className = 'yard-matrix';
+
+        // Corner empty header cell
+        var corner = document.createElement('div');
+        corner.className = 'yard-axis-label';
+        matrix.appendChild(corner);
+
+        // Bay column headers: Bay 01 .. Bay 06
+        for (var bay = 1; bay <= 6; bay++) {
+            var bayLbl = document.createElement('div');
+            bayLbl.className = 'yard-axis-label yard-bay-label tabular-nums';
+            bayLbl.textContent = 'Bay ' + pad2(bay);
+            matrix.appendChild(bayLbl);
+        }
+
+        // Index stacks by (bay, row)
+        var byKey = {};
+        block.stacks.forEach(function (st) {
+            var code = st.code || (block.code + '-' + pad2(st.bay) + '-' + pad2(st.row));
+            st.code = code;
+            st.block = block.code;
+            byKey[st.bay + '-' + st.row] = st;
+            stackIndex[code] = st;
+        });
+
+        // Rows H1 .. H4
+        for (var row = 1; row <= 4; row++) {
+            var rowLbl = document.createElement('div');
+            rowLbl.className = 'yard-axis-label yard-row-label tabular-nums';
+            rowLbl.textContent = 'H' + row;
+            matrix.appendChild(rowLbl);
+
+            for (var b = 1; b <= 6; b++) {
+                var stack = byKey[b + '-' + row];
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                var h = stack ? stack.height : 0;
+                var sCode = stack ? stack.code : (block.code + '-' + pad2(b) + '-' + pad2(row));
+                btn.className = 'yard-stack-cell yard-h-' + h;
+                btn.dataset.stackCode = sCode;
+                btn.title = sCode + ' · ' + h + '/3 tầng';
+                btn.setAttribute('aria-label', sCode + ', ' + h + ' trên 3 tầng đã sử dụng');
+
+                // 3 visual tier bars (top = tier 3, bottom = tier 1)
+                var barsWrap = document.createElement('span');
+                barsWrap.className = 'yard-tier-bars';
+                for (var t = 3; t >= 1; t--) {
+                    var tBar = document.createElement('span');
+                    var tierObj = stack && stack.tiers ? stack.tiers[t - 1] : null;
+                    var filled = tierObj && tierObj.container !== null;
+                    tBar.className = 'yard-tier-bar' + (filled ? ' filled' : '');
+                    barsWrap.appendChild(tBar);
+                }
+
+                var countEl = document.createElement('span');
+                countEl.className = 'yard-stack-count tabular-nums';
+                countEl.textContent = h + '/3';
+
+                btn.appendChild(barsWrap);
+                btn.appendChild(countEl);
+
+                (function (code) {
+                    btn.addEventListener('click', function () {
+                        selectStack(code, { openOffcanvas: true, blink: false, scroll: false, highlightSlot: null });
+                    });
+                })(sCode);
+
+                stackButtons[sCode] = btn;
+                matrix.appendChild(btn);
+            }
+        }
+
+        body.appendChild(matrix);
+        card.appendChild(body);
+        return card;
+    }
+
+    function renderDetail(stack, highlightSlot) {
+        detailBody.innerHTML = '';
+
+        var summary = document.createElement('div');
+        summary.className = 'yard-detail-summary mb-3';
+
+        var codeLine = document.createElement('div');
+        codeLine.className = 'd-flex align-items-center justify-content-between gap-2 mb-1';
+        var codeEl = document.createElement('div');
+        codeEl.className = 'fs-5 fw-bold tabular-nums';
+        codeEl.textContent = stack.code;
+        var badge = document.createElement('span');
+        badge.className = stack.height === 3 ? 'badge-soft-info' : (stack.height === 0 ? 'badge-soft-neutral' : 'badge-soft-success');
+        badge.textContent = stack.height + '/3 tầng';
+        codeLine.appendChild(codeEl);
+        codeLine.appendChild(badge);
+
+        var meta = document.createElement('div');
+        meta.className = 'small text-muted';
+        meta.textContent = 'Khu ' + stack.block + ' · Bay ' + pad2(stack.bay) + ' · Hàng ' + pad2(stack.row);
+
+        summary.appendChild(codeLine);
+        summary.appendChild(meta);
+        detailBody.appendChild(summary);
+
+        var listTitle = document.createElement('div');
+        listTitle.className = 'small fw-semibold text-uppercase text-muted mb-2';
+        listTitle.style.letterSpacing = '0.04em';
+        listTitle.textContent = 'Danh sách tầng (từ trên xuống)';
+        detailBody.appendChild(listTitle);
+
+        var tierList = document.createElement('div');
+        tierList.className = 'd-flex flex-column gap-2';
+
+        // Render top-down: Tier 3 -> Tier 2 -> Tier 1
+        var tiersTopDown = stack.tiers.slice().sort(function (a, b) { return b.tier - a.tier; });
+        tiersTopDown.forEach(function (t) {
+            var item = document.createElement('div');
+            var isTarget = highlightSlot && t.slot === highlightSlot;
+            item.className = 'yard-tier-item' + (t.container ? ' is-occupied' : ' is-empty') + (isTarget ? ' is-target' : '');
+
+            var top = document.createElement('div');
+            top.className = 'd-flex align-items-center justify-content-between gap-2 mb-1';
+
+            var tierBadge = document.createElement('span');
+            tierBadge.className = 'badge-soft-neutral';
+            tierBadge.textContent = 'Tầng ' + t.tier;
+
+            var slotCodeEl = document.createElement('span');
+            slotCodeEl.className = 'small text-muted tabular-nums';
+            slotCodeEl.textContent = t.slot;
+
+            top.appendChild(tierBadge);
+            top.appendChild(slotCodeEl);
+            item.appendChild(top);
+
+            var bottom = document.createElement('div');
+            bottom.className = 'd-flex align-items-center justify-content-between gap-2 mt-2';
+
+            if (t.container) {
+                var contSpan = document.createElement('span');
+                contSpan.className = 'cont-no';
+                contSpan.textContent = t.container;
+
+                var lookupLink = document.createElement('a');
+                lookupLink.href = '?q=' + encodeURIComponent(t.container);
+                lookupLink.className = 'btn btn-outline-primary btn-sm py-0 px-2 small fw-medium';
+                lookupLink.innerHTML = '<i class="bi bi-search me-1"></i>Tra cứu';
+
+                bottom.appendChild(contSpan);
+                bottom.appendChild(lookupLink);
+            } else {
+                var emptySpan = document.createElement('span');
+                emptySpan.className = 'small text-muted fst-italic';
+                emptySpan.textContent = 'Trống';
+                bottom.appendChild(emptySpan);
+            }
+
+            item.appendChild(bottom);
+            tierList.appendChild(item);
+        });
+
+        detailBody.appendChild(tierList);
+    }
+
+    function selectStack(stackCode, opts) {
+        opts = opts || {};
+        var stack = stackIndex[stackCode];
+        if (!stack) return;
+
+        if (selectedStackCode && stackButtons[selectedStackCode]) {
+            stackButtons[selectedStackCode].classList.remove('is-selected');
+        }
+        selectedStackCode = stackCode;
+        var btn = stackButtons[stackCode];
+        if (btn) {
+            btn.classList.add('is-selected');
+            if (opts.blink) {
+                btn.classList.remove('is-highlighted');
+                void btn.offsetWidth;
+                btn.classList.add('is-highlighted');
+            }
+            if (opts.scroll) {
+                btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        renderDetail(stack, opts.highlightSlot || null);
+
+        if (opts.openOffcanvas && panelEl && window.innerWidth < 1200 && window.bootstrap) {
+            bootstrap.Offcanvas.getOrCreateInstance(panelEl).show();
+        }
+    }
+
+    // Build all 4 blocks
+    yardData.blocks.forEach(function (block) {
+        gridEl.appendChild(buildBlockCard(block));
+    });
+
+    // Helper: slotCode 'A-01-01-02' -> stackCode 'A-01-01'
+    function slotToStackCode(slotCode) {
+        if (!slotCode) return null;
+        var parts = String(slotCode).split('-');
+        if (parts.length !== 4) return null;
+        return parts[0] + '-' + parts[1] + '-' + parts[2];
+    }
+
+    // Auto-highlight from ?highlight= or container lookup
+    if (yardData.highlight) {
+        var targetStack = slotToStackCode(yardData.highlight);
+        if (targetStack && stackIndex[targetStack]) {
+            selectStack(targetStack, {
+                openOffcanvas: true,
+                blink: true,
+                scroll: true,
+                highlightSlot: yardData.highlight
+            });
+        }
+    }
+
+    // "Định vị trên sơ đồ" button in search result card
+    var locateBtn = document.getElementById('btnLocateSlot');
+    if (locateBtn) {
+        locateBtn.addEventListener('click', function () {
+            var sCode = locateBtn.getAttribute('data-slot-code');
+            var stCode = slotToStackCode(sCode);
+            if (stCode) {
+                selectStack(stCode, {
+                    openOffcanvas: true,
+                    blink: true,
+                    scroll: true,
+                    highlightSlot: sCode
+                });
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}
