@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 *.sqlite3-journal
 .env
+dist/
+staticfiles/
+.packaging_cache/

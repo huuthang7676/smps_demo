@@ -1,5 +1,6 @@
 {% extends 'gate/base.html' %}
 {% load l10n %}
+{% load static %}
 
 {% block title %}Dashboard KPI điều hành — SPMS{% endblock %}
 
@@ -361,7 +362,7 @@
 
 {% block extra_js %}
 {{ dashboard_data|json_script:"dashboard-data" }}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{% static 'gate/vendor/chartjs/chart.umd.min.js' %}"></script>
 <script>
 (function () {
     var dataEl = document.getElementById('dashboard-data');

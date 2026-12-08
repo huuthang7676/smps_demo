@@ -1,0 +1,31 @@
+====================================================================
+  SPMS — HỆ THỐNG QUẢN LÝ CẢNG BIỂN THÔNG MINH (BẢN PORTABLE)
+====================================================================
+
+1. YÊU CẦU HỆ THỐNG
+   - Windows 10 / Windows 11 (64-bit).
+   - Không cần cài đặt Python, không cần quyền Administrator.
+   - Hoạt động hoàn toàn offline (không cần kết nối Internet).
+
+2. CÁCH SỬ DỤNG
+   - Bước 1: Giải nén toàn bộ file .zip ra một thư mục (KHÔNG chạy trực
+     tiếp bên trong cửa sổ xem file nén).
+   - Bước 2: Nhấp đúp vào file "Chay_SPMS.bat".
+   - Bước 3: Trình duyệt sẽ tự động mở trang đăng nhập tại địa chỉ
+     http://127.0.0.1:8000/login/ (hoặc cổng trống kế tiếp nếu 8000
+     đang được sử dụng).
+   - Lưu ý: Giữ cửa sổ dòng lệnh màu đen mở trong khi dùng ứng dụng.
+     Khi dùng xong, bấm Ctrl + C hoặc đóng cửa sổ đó để tắt server.
+
+3. TÀI KHOẢN DEMO CÓ SẴN
+   - Khách hàng / Chủ hàng:
+     + Tên đăng nhập : khachhang1 đến khachhang5
+     + Mật khẩu      : 123456
+   - Nhân viên trực cổng (e-Gate):
+     + Tên đăng nhập : congvien1 đến congvien3
+     + Mật khẩu      : 123456
+
+4. LÀM MỚI DỮ LIỆU DEMO
+   - Trước khi trình bày hoặc khi cần đưa dữ liệu về trạng thái ban đầu,
+     hãy tắt ứng dụng rồi nhấp đúp vào "Reset_Du_Lieu_Mau.bat" và chọn Y.
+====================================================================
